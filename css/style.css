@@ -1,0 +1,401 @@
+/* ==========================================================================
+   QC BANANA - STYLE
+   1. Variabel  2. Dasar  3. Sidebar  4. Topbar & judul halaman  5. Tombol
+   6. Panel & kartu  7. Filter & tabel  8. Grafik  9. Dokumentasi foto
+   10. Modal & form  11. Responsif
+   ========================================================================== */
+
+/* 1. VARIABEL ------------------------------------------------------------- */
+:root {
+  --g9: #123f2a;
+  --g8: #185a39;
+  --g7: #26744b;
+  --g1: #eaf6ef;
+  --yellow: #f4d44d;
+  --red: #c84646;
+
+  --text: #020b08;
+  --muted: #718078;
+  --border: #dfe8e2;
+  --white: #ffffff;
+  --bg: #f7faf8;
+
+  --shadow-card: 0 5px 18px rgba(18, 63, 42, 0.04);
+  --shadow-modal: 0 25px 70px rgba(0, 0, 0, 0.25);
+  --speed: 0.25s ease;
+
+  /* tinggi topbar, dipakai agar filter menempel tepat di bawahnya */
+  --topbar-h: 82px;
+}
+
+/* 2. DASAR ---------------------------------------------------------------- */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: "Inter", "Segoe UI", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  line-height: 1.5;
+}
+
+a { text-decoration: none; color: inherit; }
+button, input, select, textarea { font: inherit; }
+.hidden { display: none !important; }
+
+.main-content { min-height: 100vh; width: 100%; padding: 0 32px; }
+.footer { text-align: center; color: #89958f; font-size: 11px; padding: 30px 0; }
+
+/* 3. SIDEBAR -------------------------------------------------------------- */
+.sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 290px;
+  background: var(--g9);
+  color: var(--white);
+  padding: 24px 18px;
+  display: flex;
+  flex-direction: column;
+  z-index: 1200;
+  transform: translateX(-100%);
+  transition: transform 0.28s ease;
+  box-shadow: 12px 0 35px rgba(0, 0, 0, 0.12);
+}
+.sidebar.show { transform: translateX(0); }
+
+.sidebar-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  z-index: 1100;
+  display: none;
+}
+.sidebar-overlay.show { display: block; }
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 8px 24px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+.brand img { width: 40px; height: 40px; object-fit: contain; }
+.brand strong { display: block; font-size: 18px; }
+.brand span { display: block; color: #b9d7c6; font-size: 12px; margin-top: 3px; }
+
+.sidebar-nav { padding-top: 18px; overflow-y: auto; flex: 1; }
+
+.nav-section-title {
+  font-size: 11px;
+  color: #8fbaa3;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 20px 12px 8px;
+  text-transform: uppercase;
+}
+
+.nav-link {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  color: #d8eadf;
+  margin: 3px 0;
+  font-size: 14px;
+  transition: background var(--speed), color var(--speed);
+}
+.nav-link:hover, .nav-link.active { background: rgba(255, 255, 255, 0.1); color: var(--white); }
+
+.sidebar-bottom { padding-top: 18px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.user-status { display: flex; gap: 9px; font-size: 13px; color: #d8eadf; padding: 10px 8px 13px; }
+
+/* 4. TOPBAR & JUDUL HALAMAN ----------------------------------------------- */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  min-height: var(--topbar-h);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: #f5f7f9;
+  border-bottom: 1px solid var(--border);
+}
+
+.menu-toggle {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--g8);
+  color: var(--white);
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.topbar-title { flex: 1; }
+.topbar h1 { font-size: 20px; margin-top: 2px; }
+.topbar-actions { display: flex; align-items: center; gap: 9px; }
+
+.eyebrow {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  font-weight: 800;
+  color: var(--g7);
+  text-transform: uppercase;
+}
+
+/* Judul halaman ikut scroll biasa; hanya filter yang menempel */
+.page-header {
+  padding: 30px 0 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 18px;
+}
+.page-header h2 { font-size: 28px; margin-top: 5px; }
+.page-header p { color: var(--muted); font-size: 13px; line-height: 1.6; max-width: 700px; margin-top: 7px; }
+.page-actions { display: flex; gap: 9px; align-items: center; flex-wrap: wrap; }
+
+.status-pill {
+  padding: 9px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #eef3ef;
+  color: #52645a;
+}
+.status-pill.staff { background: var(--g1); color: var(--g8); }
+
+/* 5. TOMBOL --------------------------------------------------------------- */
+.btn {
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-weight: 700;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+  transition: opacity var(--speed);
+}
+.btn:hover { opacity: 0.9; }
+.btn-primary { background: var(--g7); color: var(--white); }
+.btn-danger { background: var(--red); color: var(--white); }
+.btn-light { background: var(--white); color: var(--g8); }
+.btn-reset { background: #eef4ef; color: var(--g8); }
+.btn-full { width: 100%; }
+
+.icon-btn { border: 0; border-radius: 8px; padding: 7px 10px; font-size: 12px; cursor: pointer; }
+.edit-btn { background: #e9f4ff; color: #25608f; }
+.delete-btn { background: #fff0f0; color: #a43a43; }
+
+/* 6. PANEL & KARTU -------------------------------------------------------- */
+.panel {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 22px;
+  margin-bottom: 24px;
+  box-shadow: var(--shadow-card);
+}
+
+.panel-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 15px; margin-bottom: 16px; }
+.panel-header h2 { font-size: 19px; margin-top: 4px; }
+.panel-header p { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+.chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.chart-card {
+  min-width: 0;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+}
+.chart-card h3 { font-size: 16px; color: var(--g9); margin-bottom: 10px; }
+.chart-box { position: relative; width: 100%; height: 280px; }
+
+.empty-box {
+  padding: 36px 20px;
+  text-align: center;
+  color: #7b8981;
+  background: var(--bg);
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  font-size: 13px;
+}
+
+/* 7. FILTER & TABEL ------------------------------------------------------- */
+/* Filter menempel di bawah topbar saat halaman di-scroll */
+.filter-bar {
+  position: sticky;
+  top: var(--topbar-h);
+  z-index: 900;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  box-shadow: 0 6px 16px rgba(18, 63, 42, 0.10);
+}
+
+.filter-group { min-width: 180px; flex: 1; }
+.filter-group label { display: block; font-size: 11px; font-weight: 800; margin-bottom: 6px; color: #52645a; }
+.filter-group select {
+  width: 100%;
+  border: 1px solid #ccd9d1;
+  border-radius: 99px;
+  padding: 10px 11px;
+  background: var(--white);
+  color: var(--text);
+  outline: none;
+}
+
+.table-panel {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+  margin-bottom: 24px;
+  box-shadow: var(--shadow-card);
+}
+.table-toolbar { padding: 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; gap: 10px; }
+.table-toolbar h3 { font-size: 16px; color: var(--g9); margin-bottom: 4px; }
+.table-note { font-size: 12px; color: var(--muted); }
+
+.table-wrap { overflow: auto; max-height: 70vh; }
+.data-table { width: 100%; border-collapse: collapse; min-width: 760px; }
+.data-table th {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--g9);
+  color: var(--white);
+  text-align: left;
+  font-size: 11px;
+  padding: 13px 14px;
+  white-space: nowrap;
+}
+.data-table td { padding: 12px 14px; border-bottom: 1px solid #edf1ee; font-size: 12px; white-space: nowrap; }
+.data-table th,
+.data-table td { text-align: center; }
+.table-empty { text-align: center; padding: 40px 20px !important; color: #7b8a82; font-size: 14px; }
+
+.pagination { display: flex; justify-content: center; align-items: center; gap: 8px; padding: 14px; flex-wrap: wrap; }
+.pagination button {
+  border: 1px solid var(--border);
+  background: var(--white);
+  color: var(--g8);
+  border-radius: 8px;
+  padding: 6px 11px;
+  cursor: pointer;
+}
+.pagination button.active { background: var(--g7); border-color: var(--g7); color: var(--white); }
+.pagination button:disabled { opacity: 0.4; cursor: default; }
+
+/* 8. GRAFIK (angka & tooltip diatur lewat JS) ----------------------------- */
+.mini-link { color: var(--g7); font-size: 12px; font-weight: 800; }
+.chart-filter-info {
+  font-size: 11px;
+  color: #66766d;
+  background: #f1f6f2;
+  border: 1px solid var(--border);
+  padding: 9px 12px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+/* 9. DOKUMENTASI FOTO ----------------------------------------------------- */
+.doc-block { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--border); }
+.doc-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.doc-head h3 { font-size: 16px; color: var(--g9); }
+.doc-head p { font-size: 12px; color: var(--muted); }
+
+.doc-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.doc-card { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--white); }
+.doc-card img { display: block; width: 100%; height: 150px; object-fit: cover; cursor: zoom-in; }
+.doc-card-body { padding: 10px 12px; font-size: 12px; color: #4f5f56; }
+.doc-card-body small { color: #87938d; display: block; margin-top: 4px; }
+
+/* 10. MODAL & FORM -------------------------------------------------------- */
+.modal { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; padding: 18px; }
+.modal-backdrop { position: absolute; inset: 0; background: rgba(7, 28, 19, 0.52); }
+.modal-dialog {
+  position: relative;
+  z-index: 1;
+  background: var(--white);
+  width: min(520px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+  border-radius: 18px;
+  padding: 25px;
+  box-shadow: var(--shadow-modal);
+}
+.modal-close {
+  position: absolute;
+  right: 14px;
+  top: 12px;
+  border: 0;
+  background: transparent;
+  font-size: 26px;
+  color: #78837d;
+  cursor: pointer;
+}
+.modal-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  background: var(--g1);
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  margin-bottom: 12px;
+}
+.modal-dialog h2 { font-size: 21px; }
+.modal-dialog > p { font-size: 12px; color: var(--muted); margin: 6px 0 20px; }
+.modal-dialog label { display: block; font-size: 12px; font-weight: 800; margin: 12px 0 6px; }
+.modal-dialog input, .modal-dialog select {
+  width: 100%;
+  border: 1px solid #ccd9d1;
+  border-radius: 9px;
+  padding: 10px 11px;
+  outline: none;
+}
+.form-error { background: #fff0f0; color: #a43a43; padding: 9px; border-radius: 8px; font-size: 12px; margin: 12px 0; }
+
+/* 11. RESPONSIF ----------------------------------------------------------- */
+@media (max-width: 1100px) {
+  .doc-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 800px) {
+  :root { --topbar-h: 72px; }
+  .main-content { padding: 0 16px; }
+  .topbar-actions .status-pill { display: none; }
+  .page-header { flex-direction: column; align-items: flex-start; }
+  .chart-grid { grid-template-columns: minmax(0, 1fr); }
+  .doc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 600px) {
+  /* Di HP filter terlalu tinggi bila ditempel, jadi ikut scroll biasa */
+  .filter-bar { position: static; box-shadow: var(--shadow-card); }
+  .chart-filter-info { white-space: normal; }
+  .panel { padding: 16px; }
+}
+
+@media (max-width: 520px) {
+  .topbar h1 { font-size: 17px; }
+  .topbar-actions .btn { font-size: 11px; padding: 9px; }
+  .filter-group { min-width: 100%; }
+  .btn-reset { width: 100%; }
+  .doc-grid { grid-template-columns: minmax(0, 1fr); }
+}

@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Propping - QC Banana</title>
+  <link rel="icon" href="../images/logoGGF.webp">
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div id="sidebarOverlay" class="sidebar-overlay"></div>
+
+  <aside id="sidebar" class="sidebar">
+    <div class="brand">
+      <img src="../images/logoGGF.webp" alt="Logo">
+      <div>
+        <strong>QC Banana Reformasi</strong>
+        <span>Quality Control</span>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <a href="../index.html" class="nav-link">🏠 <span>Dashboard</span></a>
+
+      <div class="nav-section-title">📊 Data QC Plantation</div>
+      <a href="agronomi.html" class="nav-link">🌿 <span>Agronomi</span></a>
+      <a href="propping.html" class="nav-link active">🎍 <span>Propping</span></a>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <div id="sidebarUserStatus" class="user-status"><span>👤</span><span>Pengunjung</span></div>
+      <button id="sidebarLoginBtn" class="btn btn-primary btn-full">🔐 Login Petugas</button>
+      <button id="sidebarLogoutBtn" class="btn btn-danger btn-full hidden">↪ Logout</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <button id="menuToggle" class="menu-toggle" aria-label="Buka menu">☰</button>
+      <div class="topbar-title">
+        <span class="eyebrow">Quality Control</span>
+        <h1>QC Banana Reformasi</h1>
+      </div>
+      <div class="topbar-actions">
+        <div id="topUserStatus" class="status-pill">👤 Pengunjung</div>
+        <button id="loginBtn" class="btn btn-primary">🔐 Login Petugas</button>
+        <button id="logoutBtn" class="btn btn-danger hidden">↪ Logout</button>
+      </div>
+    </header>
+
+    <section class="page-header">
+      <div>
+        <span class="eyebrow">Data QC Plantation</span>
+        <h2>🎍 Propping</h2>
+        <p>Monitoring pengamatan propping tanaman.</p>
+      </div>
+      <div class="page-actions">
+        <button id="proppingUploadBtn" class="btn btn-light staff-only hidden">📤 Upload Excel</button>
+        <input id="proppingExcelInput" type="file" accept=".xlsx,.xls,.csv" hidden>
+        <button id="proppingAddBtn" class="btn btn-primary staff-only hidden">＋ Input Manual</button>
+      </div>
+    </section>
+
+    <!-- FILTER UTAMA (menempel saat di-scroll) -->
+    <section class="filter-bar">
+      <div class="filter-group">
+        <label for="yearFilter">📅 TAHUN (GRAFIK & TABEL)</label>
+        <select id="yearFilter"><option value="all">Semua Tahun</option></select>
+      </div>
+      <div class="filter-group">
+        <label for="modeFilter">🌴 TAMPILAN GRAFIK</label>
+        <select id="modeFilter">
+          <option value="all">Semua</option>
+          <option value="pg">PG</option>
+          <option value="wilayah">Wilayah</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label for="pgFilter">📍 PG (TABEL SAJA)</label>
+        <select id="pgFilter">
+          <option value="all">Semua PG</option>
+          <option value="PG1">PG1</option>
+          <option value="PG2">PG2</option>
+          <option value="PG3">PG3</option>
+          <option value="PG4">PG4</option>
+        </select>
+      </div>
+      <button id="resetFilters" class="btn btn-reset">↻ Reset Filter</button>
+    </section>
+
+    <!-- ============ GRAFIK 1: TERPROPING ============ -->
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <span class="eyebrow">Visualisasi Data Propping</span>
+          <h2>📊 Grafik Terproping (Coverage)</h2>
+          <p>Rata-rata persentase <b>Terproping</b>. Standar pencapaian: <b>95%</b>.</p>
+        </div>
+        <div id="proppingChartInfo" class="chart-filter-info">Filter: Semua Tahun • Semua</div>
+      </div>
+
+      <div id="proppingChartEmpty" class="empty-box hidden">Belum ada data untuk ditampilkan.</div>
+
+      <div id="proppingChartGrid" class="chart-grid">
+        <div id="chartCardPGMonthly" class="chart-card">
+          <h3>TerProping PG</h3>
+          <p class="table-note">Persentase terproping per bulan</p>
+          <div class="chart-box" style="height:320px"><canvas id="proppingPGMonthlyChart"></canvas></div>
+        </div>
+        <div id="chartCardPGWeekly" class="chart-card">
+          <h3>Weekly TerProping PG</h3>
+          <p class="table-note">Persentase terproping per minggu</p>
+          <div class="chart-box" style="height:320px"><canvas id="proppingPGWeeklyChart"></canvas></div>
+        </div>
+        <div id="chartCardWilayahMonthly" class="chart-card">
+          <h3>TerProping Wilayah</h3>
+          <p class="table-note">Persentase terproping per bulan</p>
+          <div class="chart-box" style="height:320px"><canvas id="proppingWilayahMonthlyChart"></canvas></div>
+        </div>
+        <div id="chartCardWilayahWeekly" class="chart-card">
+          <h3>Weekly TerProping Wilayah</h3>
+          <p class="table-note">Persentase terproping per minggu</p>
+          <div class="chart-box" style="height:320px"><canvas id="proppingWilayahWeeklyChart"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ GRAFIK 2: MINIMUM & AVERAGE ============ -->
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <span class="eyebrow">Analisis Terproping</span>
+          <h2>📊 Minimum & Average Terproping</h2>
+          <p>Nilai Minimum dan Average untuk 5 Week terakhir pada tahun yang dipilih.</p>
+        </div>
+      </div>
+
+      <div id="proppingMinAvgEmpty" class="empty-box hidden">Belum ada data untuk ditampilkan.</div>
+
+      <div id="proppingMinAvgGrid" class="chart-grid">
+        <div class="chart-card"><h3>PG1</h3><p class="table-note">Minimum & Average Terproping</p>
+          <div class="chart-box"><canvas id="proppingMinAvgPG1"></canvas></div></div>
+        <div class="chart-card"><h3>PG2</h3><p class="table-note">Minimum & Average Terproping</p>
+          <div class="chart-box"><canvas id="proppingMinAvgPG2"></canvas></div></div>
+        <div class="chart-card"><h3>PG3</h3><p class="table-note">Minimum & Average Terproping</p>
+          <div class="chart-box"><canvas id="proppingMinAvgPG3"></canvas></div></div>
+        <div class="chart-card"><h3>PG4</h3><p class="table-note">Minimum & Average Terproping</p>
+          <div class="chart-box"><canvas id="proppingMinAvgPG4"></canvas></div></div>
+      </div>
+    </section>
+
+    <!-- ============ GRAFIK 3: LOKASI TIDAK MEMENUHI STANDAR ============ -->
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <span class="eyebrow">Analisis Lokasi Propping</span>
+          <h2>📊 Lokasi Tidak Memenuhi Standar</h2>
+          <p>Maksimal 10 Block dengan Terproping di bawah standar 95% pada Week terbaru tahun yang dipilih.</p>
+        </div>
+        <div id="proppingLocationInfo" class="chart-filter-info">Week terbaru: -</div>
+      </div>
+
+      <div id="proppingLocationEmpty" class="empty-box hidden">Belum ada data untuk ditampilkan.</div>
+
+      <div id="proppingLocationGrid" class="chart-grid">
+        <div class="chart-card"><h3>PG1</h3><p class="table-note">Block dengan Terproping &lt; 95%</p>
+          <div class="chart-box"><canvas id="proppingLocationRejectPG1"></canvas></div>
+          <p id="proppingLocationNotePG1" class="table-note hidden"></p></div>
+        <div class="chart-card"><h3>PG2</h3><p class="table-note">Block dengan Terproping &lt; 95%</p>
+          <div class="chart-box"><canvas id="proppingLocationRejectPG2"></canvas></div>
+          <p id="proppingLocationNotePG2" class="table-note hidden"></p></div>
+        <div class="chart-card"><h3>PG3</h3><p class="table-note">Block dengan Terproping &lt; 95%</p>
+          <div class="chart-box"><canvas id="proppingLocationRejectPG3"></canvas></div>
+          <p id="proppingLocationNotePG3" class="table-note hidden"></p></div>
+        <div class="chart-card"><h3>PG4</h3><p class="table-note">Block dengan Terproping &lt; 95%</p>
+          <div class="chart-box"><canvas id="proppingLocationRejectPG4"></canvas></div>
+          <p id="proppingLocationNotePG4" class="table-note hidden"></p></div>
+      </div>
+    </section>
+
+    <!-- DOKUMENTASI PROPPING -->
+    <section class="panel">
+      <div class="doc-head">
+        <div>
+          <h3>📷 Dokumentasi Propping</h3>
+          <p>Foto kegiatan QC Propping.</p>
+        </div>
+        <button id="proppingDocUploadBtn" class="btn btn-primary staff-only hidden">📷 Upload Foto</button>
+        <input id="proppingDocInput" type="file" accept="image/*" multiple hidden>
+      </div>
+      <div id="proppingDocGrid" class="doc-grid">
+        <div class="empty-box" style="grid-column:1/-1">Dokumentasi belum dimuat.</div>
+      </div>
+    </section>
+
+    <!-- TABEL DATA -->
+    <section class="table-panel">
+      <div class="table-toolbar">
+        <div>
+          <h3>Data Propping</h3>
+          <div class="table-note">Tahun dan PG di atas berlaku untuk tabel. Grafik hanya mengikuti Tahun.</div>
+        </div>
+        <div class="table-note"><b id="proppingRecordCount">0</b> data tampil</div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr id="proppingTableHead"></tr></thead>
+          <tbody id="proppingTableBody">
+            <tr><td class="table-empty">Memuat data...</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div id="proppingPagination" class="pagination"></div>
+    </section>
+
+    <footer class="footer">QC Banana • Propping</footer>
+  </main>
+
+  <div id="loginModal" class="modal hidden">
+    <div class="modal-backdrop" data-close-login></div>
+    <div class="modal-dialog">
+      <button class="modal-close" data-close-login aria-label="Tutup">×</button>
+      <div class="modal-icon">🔐</div>
+      <h2>Login Petugas</h2>
+      <p>Masuk untuk mendapatkan akses upload, tambah, dan hapus data.</p>
+      <form id="loginForm">
+        <label for="loginEmail">Email</label>
+        <input id="loginEmail" type="email" autocomplete="username" required>
+        <label for="loginPassword">Password</label>
+        <input id="loginPassword" type="password" autocomplete="current-password" required>
+        <div id="loginError" class="form-error hidden"></div>
+        <div style="height:14px"></div>
+        <button class="btn btn-primary btn-full">Login</button>
+      </form>
+    </div>
+  </div>
+  <!-- INPUT MANUAL (isi kolom menyusul) -->
+  <div id="proppingManualModal" class="modal hidden">
+    <div class="modal-backdrop" data-close-manual></div>
+    <div class="modal-dialog">
+      <button class="modal-close" data-close-manual aria-label="Tutup">×</button>
+      <div class="modal-icon">📝</div>
+      <h2>Input Manual Propping</h2>
+      <p>Isi data sesuai format Excel.</p>
+      <form id="proppingManualForm">
+        <div id="proppingManualFields"><!-- kolom diisi dari JS --></div>
+        <div style="height:14px"></div>
+        <button class="btn btn-primary btn-full">💾 Simpan Data</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Pustaka -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Kode -->
+  <script src="../js/app.js"></script>
+  <script src="../js/propping.js"></script>
+</body>
+</html>

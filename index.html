@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard - QC Banana</title>
+  <link rel="icon" href="images/logoGGF.webp">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="sidebarOverlay" class="sidebar-overlay"></div>
+
+  <aside id="sidebar" class="sidebar">
+    <div class="brand">
+      <img src="images/logoGGF.webp" alt="Logo">
+      <div>
+        <strong>QC Banana Reformasi</strong>
+        <span>Quality Control</span>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <a href="index.html" class="nav-link active">🏠 <span>Dashboard</span></a>
+
+      <div class="nav-section-title">📊 Data QC Plantation</div>
+      <a href="pages/agronomi.html" class="nav-link">🌿 <span>Agronomi</span></a>
+      <a href="pages/propping.html" class="nav-link">🎍 <span>Propping</span></a>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <div id="sidebarUserStatus" class="user-status"><span>👤</span><span>Pengunjung</span></div>
+      <button id="sidebarLoginBtn" class="btn btn-primary btn-full">🔐 Login Petugas</button>
+      <button id="sidebarLogoutBtn" class="btn btn-danger btn-full hidden">↪ Logout</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <button id="menuToggle" class="menu-toggle" aria-label="Buka menu">☰</button>
+      <div class="topbar-title">
+        <span class="eyebrow">Quality Control</span>
+        <h1>QC Banana Reformasi</h1>
+      </div>
+      <div class="topbar-actions">
+        <div id="topUserStatus" class="status-pill">👤 Pengunjung</div>
+        <button id="loginBtn" class="btn btn-primary">🔐 Login Petugas</button>
+        <button id="logoutBtn" class="btn btn-danger hidden">↪ Logout</button>
+      </div>
+    </header>
+
+    <section class="page-header">
+      <div>
+        <span class="eyebrow">Ringkasan</span>
+        <h2>🏠 Dashboard</h2>
+        <p>Ringkasan data Girth, Sucker, dan Propping.</p>
+      </div>
+    </section>
+
+    <!-- GIRTH -->
+    <section class="panel">
+      <div class="panel-header">
+        <div><span class="eyebrow">Data Girth</span><h2>Girth</h2><p>Isi grafik menyusul.</p></div>
+        <a href="pages/agronomi.html" class="mini-link">Lihat data →</a>
+      </div>
+      <div class="chart-grid">
+        <div class="chart-card"><h3>Grafik Girth</h3><div class="chart-box"><canvas id="dashGirthChart"></canvas></div></div>
+      </div>
+
+      <!-- DOKUMENTASI GIRTH -->
+      <div class="doc-block">
+        <div class="doc-head">
+          <div>
+            <h3>📷 Dokumentasi Girth</h3>
+            <p>Foto kegiatan QC Girth.</p>
+          </div>
+          <button id="dashGirthDocUploadBtn" class="btn btn-primary staff-only hidden">📷 Upload Foto</button>
+          <input id="dashGirthDocInput" type="file" accept="image/*" multiple hidden>
+        </div>
+        <div id="dashGirthDocGrid" class="doc-grid">
+          <div class="empty-box" style="grid-column:1/-1">Dokumentasi belum dimuat.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SUCKER -->
+    <section class="panel">
+      <div class="panel-header">
+        <div><span class="eyebrow">Data Sucker</span><h2>Sucker</h2><p>Isi grafik menyusul.</p></div>
+        <a href="pages/agronomi.html" class="mini-link">Lihat data →</a>
+      </div>
+      <div class="chart-grid">
+        <div class="chart-card"><h3>Grafik Sucker</h3><div class="chart-box"><canvas id="dashSuckerChart"></canvas></div></div>
+      </div>
+
+      <!-- DOKUMENTASI SUCKER -->
+      <div class="doc-block">
+        <div class="doc-head">
+          <div>
+            <h3>📷 Dokumentasi Sucker</h3>
+            <p>Foto kegiatan QC Sucker.</p>
+          </div>
+          <button id="dashSuckerDocUploadBtn" class="btn btn-primary staff-only hidden">📷 Upload Foto</button>
+          <input id="dashSuckerDocInput" type="file" accept="image/*" multiple hidden>
+        </div>
+        <div id="dashSuckerDocGrid" class="doc-grid">
+          <div class="empty-box" style="grid-column:1/-1">Dokumentasi belum dimuat.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PROPPING -->
+    <section class="panel">
+      <div class="panel-header">
+        <div><span class="eyebrow">Data Propping</span><h2>Propping</h2><p>Terproping dan Minimum &amp; Average untuk 5 week terakhir. Standar pencapaian: <b>95%</b>.</p></div>
+        <a href="pages/propping.html" class="mini-link">Lihat data →</a>
+      </div>
+
+      <div id="dashProppingEmpty" class="empty-box hidden">Belum ada data propping untuk ditampilkan.</div>
+
+      <!-- GRAFIK 1: TERPROPING -->
+      <div id="dashProppingMain">
+        <h3 style="font-size:16px;color:var(--g9);margin:0 0 4px">📊 Grafik Terproping (Coverage)</h3>
+        <p class="table-note" style="margin-bottom:12px">Rata-rata persentase Terproping (5 periode terakhir).</p>
+        <div class="chart-grid">
+          <div class="chart-card">
+            <h3>TerProping PG</h3>
+            <p class="table-note">Persentase terproping per bulan</p>
+            <div class="chart-box" style="height:320px"><canvas id="dashPGMonthly"></canvas></div>
+          </div>
+          <div class="chart-card">
+            <h3>Weekly TerProping PG</h3>
+            <p class="table-note">Persentase terproping per minggu</p>
+            <div class="chart-box" style="height:320px"><canvas id="dashPGWeekly"></canvas></div>
+          </div>
+          <div class="chart-card">
+            <h3>TerProping Wilayah</h3>
+            <p class="table-note">Persentase terproping per bulan</p>
+            <div class="chart-box" style="height:320px"><canvas id="dashWilayahMonthly"></canvas></div>
+          </div>
+          <div class="chart-card">
+            <h3>Weekly TerProping Wilayah</h3>
+            <p class="table-note">Persentase terproping per minggu</p>
+            <div class="chart-box" style="height:320px"><canvas id="dashWilayahWeekly"></canvas></div>
+          </div>
+        </div>
+
+        <!-- GRAFIK 2: MINIMUM & AVERAGE -->
+        <h3 style="font-size:16px;color:var(--g9);margin:22px 0 4px">📊 Minimum &amp; Average Terproping</h3>
+        <p class="table-note" style="margin-bottom:12px">Nilai Minimum dan Average per PG untuk 5 week terakhir.</p>
+        <div class="chart-grid">
+          <div class="chart-card"><h3>PG1</h3><div class="chart-box"><canvas id="dashMinAvgPG1"></canvas></div></div>
+          <div class="chart-card"><h3>PG2</h3><div class="chart-box"><canvas id="dashMinAvgPG2"></canvas></div></div>
+          <div class="chart-card"><h3>PG3</h3><div class="chart-box"><canvas id="dashMinAvgPG3"></canvas></div></div>
+          <div class="chart-card"><h3>PG4</h3><div class="chart-box"><canvas id="dashMinAvgPG4"></canvas></div></div>
+        </div>
+      </div>
+
+      <!-- DOKUMENTASI PROPPING -->
+      <div class="doc-block">
+        <div class="doc-head">
+          <div>
+            <h3>📷 Dokumentasi Propping</h3>
+            <p>Foto kegiatan QC Propping.</p>
+          </div>
+          <button id="dashProppingDocUploadBtn" class="btn btn-primary staff-only hidden">📷 Upload Foto</button>
+          <input id="dashProppingDocInput" type="file" accept="image/*" multiple hidden>
+        </div>
+        <div id="dashProppingDocGrid" class="doc-grid">
+          <div class="empty-box" style="grid-column:1/-1">Dokumentasi belum dimuat.</div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">QC Banana • Dashboard</footer>
+  </main>
+
+  <div id="loginModal" class="modal hidden">
+    <div class="modal-backdrop" data-close-login></div>
+    <div class="modal-dialog">
+      <button class="modal-close" data-close-login aria-label="Tutup">×</button>
+      <div class="modal-icon">🔐</div>
+      <h2>Login Petugas</h2>
+      <p>Masuk untuk mendapatkan akses upload, tambah, dan hapus data.</p>
+      <form id="loginForm">
+        <label for="loginEmail">Email</label>
+        <input id="loginEmail" type="email" autocomplete="username" required>
+        <label for="loginPassword">Password</label>
+        <input id="loginPassword" type="password" autocomplete="current-password" required>
+        <div id="loginError" class="form-error hidden"></div>
+        <div style="height:14px"></div>
+        <button class="btn btn-primary btn-full">Login</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Pustaka -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Kode -->
+  <script src="js/app.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>

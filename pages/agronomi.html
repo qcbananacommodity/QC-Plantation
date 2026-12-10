@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agronomi - QC Banana</title>
+  <link rel="icon" href="../images/logoGGF.webp">
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div id="sidebarOverlay" class="sidebar-overlay"></div>
+
+  <aside id="sidebar" class="sidebar">
+    <div class="brand">
+      <img src="../images/logoGGF.webp" alt="Logo">
+      <div>
+        <strong>QC Banana Reformasi</strong>
+        <span>Quality Control</span>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <a href="../index.html" class="nav-link">🏠 <span>Dashboard</span></a>
+
+      <div class="nav-section-title">📊 Data QC Plantation</div>
+      <a href="agronomi.html" class="nav-link active">🌿 <span>Agronomi</span></a>
+      <a href="propping.html" class="nav-link">🎍 <span>Propping</span></a>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <div id="sidebarUserStatus" class="user-status"><span>👤</span><span>Pengunjung</span></div>
+      <button id="sidebarLoginBtn" class="btn btn-primary btn-full">🔐 Login Petugas</button>
+      <button id="sidebarLogoutBtn" class="btn btn-danger btn-full hidden">↪ Logout</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <button id="menuToggle" class="menu-toggle" aria-label="Buka menu">☰</button>
+      <div class="topbar-title">
+        <span class="eyebrow">Quality Control</span>
+        <h1>QC Banana Reformasi</h1>
+      </div>
+      <div class="topbar-actions">
+        <div id="topUserStatus" class="status-pill">👤 Pengunjung</div>
+        <button id="loginBtn" class="btn btn-primary">🔐 Login Petugas</button>
+        <button id="logoutBtn" class="btn btn-danger hidden">↪ Logout</button>
+      </div>
+    </header>
+
+    <section class="page-header">
+      <div>
+        <span class="eyebrow">Data QC Plantation</span>
+        <h2>🌿 Agronomi</h2>
+        <p>Monitoring parameter agronomi tanaman.</p>
+      </div>
+      <div class="page-actions">
+        <button id="agronomiUploadBtn" class="btn btn-light staff-only hidden">📤 Upload Excel</button>
+        <input id="agronomiExcelInput" type="file" accept=".xlsx,.xls,.csv" hidden>
+        <button id="agronomiAddBtn" class="btn btn-primary staff-only hidden">＋ Input Manual</button>
+      </div>
+    </section>
+
+    <!-- FILTER UTAMA (menempel saat di-scroll) -->
+    <section class="filter-bar">
+      <div class="filter-group">
+        <label for="yearFilter">📅 TAHUN</label>
+        <select id="yearFilter"><option value="all">Semua Tahun</option></select>
+      </div>
+      <div class="filter-group">
+        <label for="pgFilter">📍 PG</label>
+        <select id="pgFilter">
+          <option value="all">Semua PG</option>
+          <option value="PG1">PG1</option>
+          <option value="PG2">PG2</option>
+          <option value="PG3">PG3</option>
+          <option value="PG4">PG4</option>
+        </select>
+      </div>
+      <button id="resetFilters" class="btn btn-reset">↻ Reset Filter</button>
+    </section>
+
+    <!-- GRAFIK -->
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <span class="eyebrow">Visualisasi</span>
+          <h2>Grafik Agronomi</h2>
+          <p>Isi grafik menyusul.</p>
+        </div>
+        <div id="agronomiChartInfo" class="chart-filter-info">Filter: Semua Tahun • Semua PG</div>
+      </div>
+
+      <div id="agronomiChartGrid" class="chart-grid">
+        <div class="chart-card"><h3>Grafik 1</h3><div class="chart-box"><canvas id="agronomiChart1"></canvas></div></div>
+        <div class="chart-card"><h3>Grafik 2</h3><div class="chart-box"><canvas id="agronomiChart2"></canvas></div></div>
+      </div>
+    </section>
+
+    <!-- REKAP SUCKER PER LOKASI -->
+    <style>
+      /* Tabel rekap Sucker: sel dirapatkan supaya tidak perlu banyak scroll */
+      .suc-table { min-width: 0; width: 100%; }
+      .suc-table th, .suc-table td { padding: 5px 3px; font-size: 11px; text-align: center; line-height: 1.25; }
+    
+      .suc-table th:nth-child(-n+3), .suc-table td:nth-child(-n+3) { padding: 5px 7px; }
+      .suc-table td:nth-child(n+4) { min-width: 34px; }
+    </style>
+    <section class="table-panel">
+      <div class="table-toolbar">
+        <div>
+          <h3>Rekap Kebersihan & Jumlah Sucker per Lokasi</h3>
+          <div class="table-note">Lokasi yang diamati pada week terpilih, nilainya per umur tanaman (riwayat sampai week itu). Tahun dan PG di atas ikut berlaku.</div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+          <div class="table-note"><b id="sucCount">0</b> lokasi</div>
+          <select id="sucWeek" aria-label="Pilih week"
+            style="border:1px solid #ccd9d1;border-radius:99px;padding:9px 12px;background:#fff;font-weight:700"></select>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table suc-table">
+          <thead id="sucHead"></thead>
+          <tbody id="sucBody"><tr><td class="table-empty">Memuat data...</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- DOKUMENTASI AGRONOMI (di bawah rekap Sucker) -->
+    <section class="panel">
+      <div class="doc-block" style="margin-top:0;padding-top:0;border-top:0">
+        <div class="doc-head">
+          <div>
+            <h3>📷 Dokumentasi Agronomi</h3>
+            <p>Foto kegiatan QC Agronomi.</p>
+          </div>
+          <button id="agronomiDocUploadBtn" class="btn btn-primary staff-only hidden">📷 Upload Foto</button>
+          <input id="agronomiDocInput" type="file" accept="image/*" multiple hidden>
+        </div>
+        <div id="agronomiDocGrid" class="doc-grid">
+          <div class="empty-box" style="grid-column:1/-1">Dokumentasi belum dimuat.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TABEL DATA -->
+    <section class="table-panel">
+      <div class="table-toolbar">
+        <div>
+          <h3>Data Agronomi</h3>
+          <div class="table-note">Filter tahun dan PG di atas berlaku untuk grafik dan tabel.</div>
+        </div>
+        <div class="table-note"><b id="agronomiRecordCount">0</b> data tampil</div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr id="agronomiTableHead"></tr></thead>
+          <tbody id="agronomiTableBody">
+            <tr><td class="table-empty">Memuat data...</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div id="agronomiPagination" class="pagination"></div>
+    </section>
+
+    <footer class="footer">QC Banana • Agronomi</footer>
+  </main>
+
+  <div id="loginModal" class="modal hidden">
+    <div class="modal-backdrop" data-close-login></div>
+    <div class="modal-dialog">
+      <button class="modal-close" data-close-login aria-label="Tutup">×</button>
+      <div class="modal-icon">🔐</div>
+      <h2>Login Petugas</h2>
+      <p>Masuk untuk mendapatkan akses upload, tambah, dan hapus data.</p>
+      <form id="loginForm">
+        <label for="loginEmail">Email</label>
+        <input id="loginEmail" type="email" autocomplete="username" required>
+        <label for="loginPassword">Password</label>
+        <input id="loginPassword" type="password" autocomplete="current-password" required>
+        <div id="loginError" class="form-error hidden"></div>
+        <div style="height:14px"></div>
+        <button class="btn btn-primary btn-full">Login</button>
+      </form>
+    </div>
+  </div>
+  <!-- INPUT MANUAL (isi kolom menyusul) -->
+  <div id="agronomiManualModal" class="modal hidden">
+    <div class="modal-backdrop" data-close-manual></div>
+    <div class="modal-dialog">
+      <button class="modal-close" data-close-manual aria-label="Tutup">×</button>
+      <div class="modal-icon">📝</div>
+      <h2>Input Manual Agronomi</h2>
+      <p>Isi data sesuai format Excel.</p>
+      <form id="agronomiManualForm">
+        <div id="agronomiManualFields"><!-- kolom diisi dari JS --></div>
+        <div style="height:14px"></div>
+        <button class="btn btn-primary btn-full">💾 Simpan Data</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Pustaka -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Kode -->
+  <script src="../js/app.js"></script>
+  <script src="../js/agronomi.js"></script>
+</body>
+</html>
