@@ -80,20 +80,28 @@
       <button id="resetFilters" class="btn btn-reset">↻ Reset Filter</button>
     </section>
 
-    <!-- GRAFIK -->
+    <!-- GRAFIK QUARTAL -->
     <section class="panel">
       <div class="panel-header">
         <div>
-          <span class="eyebrow">Visualisasi</span>
-          <h2>Grafik Agronomi</h2>
-          <p>Isi grafik menyusul.</p>
+          <span class="eyebrow">Analisis Agronomi</span>
+          <h2>📊 Analisis Quartal</h2>
+          <p>Perbandingan hasil agronomi PG1, PG2, PG3, dan PG4 berdasarkan Quartal. Tahun mengikuti filter di atas (Semua Tahun = tahun terbaru di data).</p>
         </div>
-        <div id="agronomiChartInfo" class="chart-filter-info">Filter: Semua Tahun • Semua PG</div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <div id="agronomiChartInfo" class="chart-filter-info">Tahun - • 2PSFC • PG1–PG4</div>
+          <select id="agronomiAgeFilter" aria-label="Umur analisis"
+            style="border:1px solid #ccd9d1;border-radius:99px;padding:9px 12px;background:#fff;font-weight:700">
+            <option value="2PSFC">2 Bulan PSFC</option>
+            <option value="4PSFC">4 Bulan PSFC</option>
+            <option value="4PSSC">4 Bulan PSSC</option>
+            <option value="3PSSC">3 Bulan PSSC</option>
+          </select>
+        </div>
       </div>
 
       <div id="agronomiChartGrid" class="chart-grid">
-        <div class="chart-card"><h3>Grafik 1</h3><div class="chart-box"><canvas id="agronomiChart1"></canvas></div></div>
-        <div class="chart-card"><h3>Grafik 2</h3><div class="chart-box"><canvas id="agronomiChart2"></canvas></div></div>
+        <div class="empty-box" style="grid-column:1/-1">Memuat grafik...</div>
       </div>
     </section>
 

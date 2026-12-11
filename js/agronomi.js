@@ -197,8 +197,6 @@
     const rows = filteredRows();
     const st = agronomiState;
     $("agronomiRecordCount").textContent = rows.length.toLocaleString("id-ID");
-    $("agronomiChartInfo").textContent =
-      `Filter: ${st.year === "all" ? "Semua Tahun" : st.year} • ${st.pg === "all" ? "Semua PG" : st.pg}`;
 
     $("agronomiTableHead").innerHTML =
       AGRONOMI_COLUMNS.map((c) => `<th>${esc(c.label)}</th>`).join("") +
@@ -238,7 +236,7 @@
     box.innerHTML = html;
   }
 
-  function refreshView() { renderTable(); renderSuckerLoc(); /* TODO: renderChart() */ }
+  function refreshView() { renderTable(); renderSuckerLoc(); renderQuartalCharts(); }
 
   /* ---------- UPLOAD EXCEL ---------- */
   function sheetRows(wb, name) {
@@ -498,6 +496,127 @@
     loadDocs();
   });
 
+  /* ---------- GRAFIK QUARTAL (Down Grade / Under Standard / Standard / Satisfactory per umur analisis) ---------- */
+  // Kelompok umur analisis: status + umur tanaman yang dipakai, dan kolom ukuran di Supabase
+  const QUARTAL_AGES = [
+    { key: "2PSFC", label: "2PSFC", status: "PSFC", umur: 2, col: "c2psfc",
+      range: ["≤ 13 cm", "13–18,9 cm", "19–20,9 cm", "≥ 21 cm"] },
+    { key: "4PSFC", label: "4PSFC", status: "PSFC", umur: 4, col: "c4psfc",
+      range: ["< 36 cm", "36–42,9 cm", "43–45,9 cm", "> 46 cm"] },
+    { key: "4PSSC", label: "4PSSC", status: "PSSC", umur: 4, col: "c4pssc",
+      range: ["< 28 cm", "28–33 cm", "34–36 cm", "> 36 cm"] },
+    { key: "3PSSC", label: "3PSSC", status: "PSSC", umur: 3, col: "c3pssc",
+      range: ["< 21 cm", "21–24 cm", "25–27 cm", "> 27 cm"] }
+  ];
+  const QUARTAL_METRICS = [
+    { key: "down", title: "Down Grade" },
+    { key: "under", title: "Under Standard" },
+    { key: "standar", title: "Standard" },
+    { key: "satisfactory", title: "Satisfactory" }
+  ];
+  const QUARTALS = ["Q1", "Q2", "Q3", "Q4"];
+  // Bulan terakhir tiap quartal: Q1 Jan-Mar, Q2 Apr-Jun, Q3 Jul-Sep, Q4 Okt-Des
+  // (web lama memakai { Q1: 3, Q2: 5, Q3: 9, Q4: 12 }, yaitu Q2 = Apr-Mei dan Q3 = Jun-Sep)
+  const QUARTAL_LAST_MONTH = { Q1: 3, Q2: 6, Q3: 9, Q4: 12 };
+  const MONTH_NUM = { jan: 1, feb: 2, mar: 3, apr: 4, mei: 5, may: 5, jun: 6, jul: 7, agu: 8, aug: 8, sep: 9, okt: 10, oct: 10, nov: 11, des: 12, dec: 12 };
+  const QUARTAL_COLORS = ["rgba(23,107,135,0.65)", "rgba(237,113,53,0.65)", "rgba(23,107,44,0.65)", "rgba(21,155,211,0.65)"];
+  const quartalCharts = {};
+  const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+
+  function quartalOf(bulan) {
+    const m = MONTH_NUM[String(bulan || "").toLowerCase().match(/^[a-z]+/)?.[0]];
+    if (!m) return null;
+    return QUARTALS.find((q) => m <= QUARTAL_LAST_MONTH[q]);
+  }
+
+  const quartalLabels = {
+    id: "quartalLabels",
+    afterDatasetsDraw(chart) {
+      const ctx = chart.ctx, narrow = chart.width < 520;
+      ctx.save();
+      ctx.font = `700 ${narrow ? 9 : 10}px Inter, sans-serif`; ctx.fillStyle = "#222";
+      chart.data.datasets.forEach((ds, i) => {
+        if (!chart.isDatasetVisible(i)) return;
+        chart.getDatasetMeta(i).data.forEach((bar, j) => {
+          const v = ds.data[j];
+          if (v == null) return;
+          const t = v.toFixed(1).replace(".", ",") + "%";
+          if (narrow) { ctx.save(); ctx.translate(bar.x, bar.y - 4); ctx.rotate(-Math.PI / 2); ctx.textAlign = "left"; ctx.fillText(t, 0, 3); ctx.restore(); }
+          else { ctx.textAlign = "center"; ctx.fillText(t, bar.x, bar.y - 5); }
+        });
+      });
+      ctx.restore();
+    }
+  };
+
+  function renderQuartalCharts() {
+    const grid = $("agronomiChartGrid");
+    if (!grid) return;
+    const ageSel = $("agronomiAgeFilter");
+    const ageVal = ageSel ? ageSel.value : QUARTAL_AGES[0].key;
+
+    Object.values(quartalCharts).forEach((c) => { try { c.destroy(); } catch (e) { /* abaikan */ } });
+    Object.keys(quartalCharts).forEach((k) => delete quartalCharts[k]);
+    grid.innerHTML = "";
+
+    // tahun: sesuai filter; kalau "Semua Tahun" dipakai tahun terbaru di data (supaya tidak tercampur)
+    const years = [...new Set(agronomiState.rows.map((r) => r.tahun).filter(Boolean))].sort((a, b) => b - a);
+    const year = agronomiState.year === "all" ? years[0] : +agronomiState.year;
+    const info = $("agronomiChartInfo");
+    if (info) info.textContent = `Tahun ${year ?? "-"} • ${ageVal} • PG1–PG4`;
+
+    if (!year) { grid.innerHTML = '<div class="empty-box" style="grid-column:1/-1">Belum ada data Agronomi.</div>'; return; }
+    const yearRows = agronomiState.rows.filter((r) => r.tahun === year);
+    const ages = ageVal === "all" ? QUARTAL_AGES : QUARTAL_AGES.filter((a) => a.key === ageVal);
+    const narrow = window.innerWidth < 600;
+    let count = 0;
+
+    ages.forEach((age) => {
+      const rows = yearRows.filter((r) => r.status && r.status.toUpperCase() === age.status && r.umur === age.umur);
+      QUARTAL_METRICS.forEach((metric, mi) => {
+        const col = `${age.col}_${metric.key}`;
+        const datasets = PG_LIST.map((pg, i) => ({
+          label: pg,
+          backgroundColor: QUARTAL_COLORS[i],
+          data: QUARTALS.map((q) => {
+            const v = rows.filter((r) => r.pg === pg && quartalOf(r.bulan) === q && r[col] != null).map((r) => +r[col]);
+            return v.length ? Math.round(avg(v) * 100) / 100 : null;     // 0 tetap dihitung, kosong diabaikan
+          }),
+        }));
+        if (!datasets.some((d) => d.data.some((v) => v != null))) return;   // tidak ada data -> kartu tidak dibuat
+
+        const card = document.createElement("div");
+        card.className = "chart-card";
+        const id = `quartal_${age.key}_${metric.key}`;
+        card.innerHTML = `<h3>${metric.title} — ${age.label} <small style="font-weight:600;color:var(--muted)">(${age.range[mi]})</small></h3>
+          <div class="chart-box"><canvas id="${id}"></canvas></div>`;
+        grid.appendChild(card);
+
+        if (typeof Chart === "undefined") return;
+        quartalCharts[id] = new Chart($(id), {
+          type: "bar",
+          data: { labels: QUARTALS, datasets },
+          plugins: [quartalLabels],
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            layout: { padding: { top: narrow ? 44 : 20 } },
+            interaction: { mode: "index", intersect: false },
+            plugins: {
+              legend: { position: "bottom" },
+              tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${c.raw == null ? "-" : String(c.raw).replace(".", ",") + "%"}` } },
+            },
+            scales: { y: { beginAtZero: true, min: 0, max: 100, ticks: { stepSize: 20, callback: (v) => v + "%" } } },
+          },
+        });
+        count++;
+      });
+    });
+
+    if (!grid.children.length) {
+      grid.innerHTML = `<div class="empty-box" style="grid-column:1/-1">Belum ada data grafik untuk tahun ${year} dan umur yang dipilih.</div>`;
+    }
+  }
+
   /* ---------- REKAP SUCKER PER LOKASI PER UMUR (pilih Week) ---------- */
   // Warna sel kebersihan (%) — ubah angkanya kalau standar berbeda
   const SUC_GREEN = 80, SUC_YELLOW = 50;
@@ -590,9 +709,11 @@
     $("resetFilters").addEventListener("click", () => {
       agronomiState.year = "all"; agronomiState.pg = "all"; agronomiState.page = 1;
       $("yearFilter").value = "all"; $("pgFilter").value = "all";
+      if ($("agronomiAgeFilter")) $("agronomiAgeFilter").selectedIndex = 0;
       refreshView();
     });
 
+    $("agronomiAgeFilter")?.addEventListener("change", renderQuartalCharts);
     $("sucWeek")?.addEventListener("change", (e) => { sucState.week = e.target.value; renderSuckerLoc(); });
 
     $("agronomiPagination").addEventListener("click", (e) => {
@@ -600,7 +721,7 @@
       if (!b || b.disabled) return;
       agronomiState.page = parseInt(b.dataset.page, 10);
       renderTable();
-      document.querySelector(".table-panel").scrollIntoView({ behavior: "smooth", block: "start" });
+      $("agronomiTableBody").closest(".table-panel").scrollIntoView({ behavior: "smooth", block: "start" });
     });
     $("agronomiTableBody").addEventListener("click", (e) => {
       const b = e.target.closest("button[data-del]");

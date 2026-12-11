@@ -2,7 +2,8 @@
    dashboard.js
    Halaman Dashboard: Girth, Sucker, Propping.
    - Propping: grafik Terproping (weekly PG) + Minimum & Average (5 week terakhir)
-   - Girth & Sucker: masih kerangka
+   - Sucker: tabel rekap kebersihan & jumlah sucker per lokasi (dari agronomi_data)
+   - Girth: dihapus dulu
    ===================================================== */
 (() => {
   "use strict";
@@ -224,9 +225,329 @@
     }
   }
 
+  /* ---------- ANALISIS QUARTAL AGRONOMI (Down Grade / Under Standard / Standard / Satisfactory) ---------- */
+  const QUARTAL_AGES = [
+    { key: "2PSFC", status: "PSFC", umur: 2, col: "c2psfc", range: ["≤ 13 cm", "13–18,9 cm", "19–20,9 cm", "≥ 21 cm"] },
+    { key: "4PSFC", status: "PSFC", umur: 4, col: "c4psfc", range: ["< 36 cm", "36–42,9 cm", "43–45,9 cm", "> 46 cm"] },
+    { key: "4PSSC", status: "PSSC", umur: 4, col: "c4pssc", range: ["< 28 cm", "28–33 cm", "34–36 cm", "> 36 cm"] },
+    { key: "3PSSC", status: "PSSC", umur: 3, col: "c3pssc", range: ["< 21 cm", "21–24 cm", "25–27 cm", "> 27 cm"] }
+  ];
+  const QUARTAL_METRICS = [
+    { key: "down", title: "Down Grade" }, { key: "under", title: "Under Standard" },
+    { key: "standar", title: "Standard" }, { key: "satisfactory", title: "Satisfactory" }
+  ];
+  const QUARTAL_COLS = QUARTAL_AGES.flatMap((a) => QUARTAL_METRICS.map((m) => `${a.col}_${m.key}`)).join(",");
+  const QUARTALS = ["Q1", "Q2", "Q3", "Q4"];
+  const QUARTAL_LAST_MONTH = { Q1: 3, Q2: 6, Q3: 9, Q4: 12 };   // Q1 Jan-Mar, Q2 Apr-Jun, Q3 Jul-Sep, Q4 Okt-Des
+  const QUARTAL_COLORS = ["rgba(23,107,135,0.65)", "rgba(237,113,53,0.65)", "rgba(23,107,44,0.65)", "rgba(21,155,211,0.65)"];
+  let quartalIds = [];
+
+  const quartalOf = (bulan) => {
+    const m = MONTHS[String(bulan || "").toLowerCase().match(/^[a-z]+/)?.[0]];
+    return m ? QUARTALS.find((q) => m <= QUARTAL_LAST_MONTH[q]) : null;
+  };
+
+  const quartalLabels = {
+    id: "dashQuartalLabels",
+    afterDatasetsDraw(chart) {
+      const ctx = chart.ctx, narrow = chart.width < 520;
+      ctx.save();
+      ctx.font = `700 ${narrow ? 9 : 10}px sans-serif`; ctx.fillStyle = "#222";
+      chart.data.datasets.forEach((ds, i) => {
+        if (!chart.isDatasetVisible(i)) return;
+        chart.getDatasetMeta(i).data.forEach((bar, j) => {
+          const v = ds.data[j];
+          if (v == null) return;
+          const t = v.toFixed(1).replace(".", ",") + "%";
+          if (narrow) { ctx.save(); ctx.translate(bar.x, bar.y - 4); ctx.rotate(-Math.PI / 2); ctx.textAlign = "left"; ctx.fillText(t, 0, 3); ctx.restore(); }
+          else { ctx.textAlign = "center"; ctx.fillText(t, bar.x, bar.y - 5); }
+        });
+      });
+      ctx.restore();
+    }
+  };
+
+  function renderQuartal() {
+    const grid = $("dashQuartalGrid"), sel = $("dashQuartalAge");
+    if (!grid || !sel) return;
+    quartalIds.forEach((id) => { if (charts[id]) { try { charts[id].destroy(); } catch (e) { /* abaikan */ } delete charts[id]; } });
+    quartalIds = [];
+    grid.innerHTML = "";
+
+    const years = [...new Set(quartalRows.map((r) => r.tahun).filter(Boolean))].sort((a, b) => b - a);
+    const year = years[0];                                   // selalu tahun terbaru di data
+    const age = QUARTAL_AGES.find((a) => a.key === sel.value) || QUARTAL_AGES[0];
+    $("dashQuartalInfo").textContent = `Tahun ${year ?? "-"} • ${age.key} • PG1–PG4`;
+    if (!year) { grid.innerHTML = '<div class="empty-box" style="grid-column:1/-1">Belum ada data Agronomi.</div>'; return; }
+
+    const rows = quartalRows.filter((r) => r.tahun === year && r.status && r.status.toUpperCase() === age.status && r.umur === age.umur);
+    const narrow = window.innerWidth < 600;
+
+    QUARTAL_METRICS.forEach((metric, mi) => {
+      const col = `${age.col}_${metric.key}`;
+      const datasets = PG_LIST.map((pg, i) => ({
+        label: pg, backgroundColor: QUARTAL_COLORS[i],
+        data: QUARTALS.map((q) => {
+          const v = rows.filter((r) => r.pg === pg && quartalOf(r.bulan) === q && r[col] != null).map((r) => +r[col]);
+          const a = avg(v);
+          return a == null ? null : Math.round(a * 100) / 100;      // 0 tetap dihitung, kosong diabaikan
+        })
+      }));
+      if (!datasets.some((d) => d.data.some((v) => v != null))) return;
+
+      const id = `dashQ_${age.key}_${metric.key}`;
+      const card = document.createElement("div");
+      card.className = "chart-card";
+      card.innerHTML = `<h3>${metric.title} — ${age.key} <small style="font-weight:600;color:var(--muted)">(${age.range[mi]})</small></h3>
+        <div class="chart-box"><canvas id="${id}"></canvas></div>`;
+      grid.appendChild(card);
+      quartalIds.push(id);
+
+      drawChart(id, {
+        type: "bar",
+        data: { labels: QUARTALS, datasets },
+        plugins: [quartalLabels],
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          layout: { padding: { top: narrow ? 44 : 20 } },
+          interaction: { mode: "index", intersect: false },
+          scales: { y: { beginAtZero: true, min: 0, max: 100, ticks: { stepSize: 20, callback: (v) => v + "%" } } },
+          plugins: {
+            legend: { position: "bottom" },
+            tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${c.raw == null ? "-" : String(c.raw).replace(".", ",") + "%"}` } }
+          }
+        }
+      });
+    });
+    if (!grid.children.length) grid.innerHTML = `<div class="empty-box" style="grid-column:1/-1">Belum ada data ${age.key} untuk tahun ${year}.</div>`;
+  }
+
+  /* ---------- REKAP SUCKER PER LOKASI (dari tabel agronomi_data) ---------- */
+  const SUCKER_TABLE = "agronomi_data";
+  const SUC_GREEN = 80, SUC_YELLOW = 50;      // batas warna kebersihan (%)
+  const sucState = { rows: [], week: null, pg: "all" };
+  let quartalRows = [];
+
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const weekKey = (w) => { const m = String(w || "").match(/^(\d+)\D+(\d{2})$/); return m ? +m[2] * 100 + +m[1] : 0; };
+  const fmtP = (v) => (Math.round(v * 10) / 10).toString().replace(".", ",") + "%";
+
+  function sucColor(v) {
+    if (v == null) return "";
+    if (v >= SUC_GREEN) return "background:#2e9e5b;color:#fff";
+    if (v >= SUC_YELLOW) return "background:#ffe14d;color:#3d3300";
+    return "background:#e53935;color:#fff";
+  }
+
+  async function loadSucker(sb) {
+    const all = [];
+    const step = 1000;
+    let from = 0;
+    while (true) {
+      const { data, error } = await sb.from(SUCKER_TABLE)
+        .select("pg,lokasi,status,umur,week,tahun,bulan,kebersihan_sucker_pruning,jumlah_sucker," + QUARTAL_COLS)
+        .order("id", { ascending: true }).range(from, from + step - 1);
+      if (error) throw error;
+      all.push(...data);
+      if (data.length < step) break;
+      from += step;
+    }
+    quartalRows = all;
+    sucState.rows = all.filter((r) => r.umur != null && r.lokasi && r.week);
+  }
+
+  function renderSucker() {
+    const head = $("dashSuckerHead"), body = $("dashSuckerBody"), selW = $("dashSuckerWeek");
+    if (!head || !body || !selW) return;
+
+    const base = sucState.rows.filter((r) => sucState.pg === "all" || r.pg === sucState.pg);
+    const weeks = [...new Set(base.map((r) => r.week))].sort((a, b) => weekKey(b) - weekKey(a));
+    if (sucState.week !== "all" && !weeks.includes(sucState.week)) sucState.week = weeks[0] || null;
+    selW.innerHTML = '<option value="all">Semua Week</option>' +
+      weeks.map((w) => `<option value="${esc(w)}">Week ${esc(w)}</option>`).join("");
+    selW.value = sucState.week ?? "all";
+
+    // lokasi yang diamati pada week terpilih; nilai per umur = riwayat lokasi itu sampai week terpilih (seperti Excel)
+    const selKey = sucState.week === "all" ? Infinity : weekKey(sucState.week);
+    const listed = new Set(base.filter((r) => sucState.week === "all" || r.week === sucState.week).map((r) => r.pg + "|" + r.lokasi));
+    const rows = base.filter((r) => listed.has(r.pg + "|" + r.lokasi) && weekKey(r.week) <= selKey)
+      .sort((a, b) => weekKey(a.week) - weekKey(b.week));
+
+    const maxUmur = Math.max(9, ...rows.map((r) => r.umur));
+    const umurs = Array.from({ length: maxUmur }, (_, i) => i + 1);
+
+    const locs = new Map();
+    rows.forEach((r) => {
+      const key = r.pg + "|" + r.lokasi;
+      if (!locs.has(key)) locs.set(key, { pg: r.pg, lokasi: r.lokasi, u: {} });
+      const item = locs.get(key);
+      item.status = r.status;                                   // status terbaru
+      const cell = (item.u[r.umur] ||= { k: [], j: [] });
+      if (Number.isFinite(r.kebersihan_sucker_pruning)) cell.k.push(+r.kebersihan_sucker_pruning);
+      if (Number.isFinite(r.jumlah_sucker)) cell.j.push(+r.jumlah_sucker);
+    });
+
+    const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+    const cells = (item) =>
+      umurs.map((u) => mean(item.u[u]?.k || [])).map((v) => `<td style="${sucColor(v)}">${v == null ? "" : fmtP(v)}</td>`).join("") +
+      umurs.map((u) => mean(item.u[u]?.j || [])).map((v) => `<td>${v == null ? "" : v.toFixed(1).replace(".", ",")}</td>`).join("");
+
+    head.innerHTML =
+      `<tr><th rowspan="2">Status</th><th rowspan="2">PG</th><th rowspan="2">Lokasi</th>
+        <th colspan="${umurs.length}">Rata-rata % Kebersihan Sucker per Umur Tanaman</th>
+        <th colspan="${umurs.length}">Rata-rata Jumlah Sucker per Umur Tanaman</th></tr>
+       <tr>${umurs.map((u) => `<th>${u}</th>`).join("")}${umurs.map((u) => `<th>${u}</th>`).join("")}</tr>`;
+
+    const list = [...locs.values()].sort((a, b) =>
+      a.pg.localeCompare(b.pg) || String(a.lokasi).localeCompare(String(b.lokasi), undefined, { numeric: true }));
+    body.innerHTML = list.length
+      ? list.map((l) => `<tr><td>${esc(l.status || "-")}</td><td>${esc(l.pg)}</td><td>${esc(l.lokasi)}</td>${cells(l)}</tr>`).join("")
+      : `<tr><td class="table-empty" colspan="${3 + umurs.length * 2}">Belum ada data sucker.</td></tr>`;
+
+    // baris header kedua menempel tepat di bawah baris pertama (tanpa celah)
+    const h1 = head.rows[0].getBoundingClientRect().height;
+    [...head.rows[1].cells].forEach((th) => { th.style.top = Math.max(0, h1 - 1) + "px"; });
+    $("dashSuckerCount").textContent = list.length.toLocaleString("id-ID");
+  }
+
+  async function initSucker() {
+    const sb = getClient();
+    if (!sb || !$("dashSuckerBody")) return;
+    $("dashQuartalAge")?.addEventListener("change", renderQuartal);
+    $("dashSuckerWeek").addEventListener("change", (e) => { sucState.week = e.target.value; renderSucker(); });
+    $("dashSuckerPG").addEventListener("change", (e) => { sucState.pg = e.target.value; renderSucker(); });
+    try {
+      await loadSucker(sb);
+      renderSucker();
+      renderQuartal();
+    } catch (err) {
+      console.error(err);
+      $("dashSuckerBody").innerHTML =
+        `<tr><td class="table-empty">Gagal memuat data sucker: ${esc(err.message || err)}</td></tr>`;
+    }
+  }
+
+  /* ---------- HERO: TAHUN TERBARU DARI DATA ---------- */
+  async function initHero() {
+    const sb = getClient();
+    let year = new Date().getFullYear();
+    if (sb) {
+      const latest = async (table) => {
+        const { data } = await sb.from(table).select("tahun").not("tahun", "is", null)
+          .order("tahun", { ascending: false }).limit(1);
+        return data?.[0]?.tahun ?? null;
+      };
+      try {
+        const ys = (await Promise.all([latest("propping_data"), latest("agronomi_data")])).filter(Boolean);
+        if (ys.length) year = Math.max(...ys);
+      } catch (e) { console.error(e); }
+    }
+    $("heroYearTitle").textContent = `Data Tahun ${year}`;
+    $("heroYearChip").textContent = year;
+  }
+
+  /* ---------- DOKUMENTASI FOTO (Storage) ----------
+     Sucker   : bucket agronomi-docs, folder sucker
+     Propping : bucket propping-docs, folder propping (sama dengan halaman Propping, jadi fotonya sama) */
+  let staffMode = false;
+  const docBoxes = [];
+
+  function createDocs({ prefix, bucket, folder, label }) {
+    const grid = $(prefix + "DocGrid"), btn = $(prefix + "DocUploadBtn"), input = $(prefix + "DocInput");
+    if (!grid || !btn || !input) return;
+
+    async function load() {
+      const sb = getClient();
+      if (!sb) return;
+      const { data, error } = await sb.storage.from(bucket).list(folder, {
+        limit: 100, sortBy: { column: "created_at", order: "desc" }
+      });
+      if (error) {
+        grid.innerHTML = `<div class="empty-box" style="grid-column:1/-1">Dokumentasi tidak bisa dimuat (${esc(error.message)}).</div>`;
+        return;
+      }
+      const files = (data || []).filter((f) => f.id && /\.(jpe?g|png|webp|gif)$/i.test(f.name));
+      if (!files.length) {
+        grid.innerHTML = '<div class="empty-box" style="grid-column:1/-1">Belum ada dokumentasi.</div>';
+        return;
+      }
+      grid.innerHTML = files.map((f) => {
+        const url = sb.storage.from(bucket).getPublicUrl(`${folder}/${f.name}`).data.publicUrl;
+        const date = f.created_at ? new Date(f.created_at).toLocaleDateString("id-ID") : "";
+        return `<div class="doc-card">
+          <img src="${esc(url)}" alt="Dokumentasi ${label}" loading="lazy" data-zoom="${esc(url)}">
+          <div class="doc-card-body">${date ? `<small>${date}</small>` : ""}
+            ${staffMode ? `<button class="icon-btn delete-btn" style="margin-top:6px" data-docdel="${esc(f.name)}">🗑 Hapus</button>` : ""}
+          </div></div>`;
+      }).join("");
+    }
+
+    async function upload(files) {
+      const sb = getClient(), old = btn.textContent;
+      btn.disabled = true;
+      try {
+        let i = 0;
+        for (const f of files) {
+          i++;
+          btn.textContent = `Upload ${i}/${files.length}...`;
+          const safe = f.name.replace(/[^\w.\-]/g, "_");
+          const { error } = await sb.storage.from(bucket)
+            .upload(`${folder}/${Date.now()}_${i}_${safe}`, f, { contentType: f.type });
+          if (error) throw error;
+        }
+        await load();
+      } catch (err) {
+        console.error(err);
+        alert("Upload foto gagal: " + (err.message || err));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = old;
+        input.value = "";
+      }
+    }
+
+    btn.addEventListener("click", () => input.click());
+    input.addEventListener("change", (e) => { if (e.target.files.length) upload([...e.target.files]); });
+    grid.addEventListener("click", async (e) => {
+      const img = e.target.closest("img[data-zoom]");
+      if (img) return window.open(img.dataset.zoom, "_blank");
+      const del = e.target.closest("button[data-docdel]");
+      if (!del || !confirm("Hapus foto ini?")) return;
+      const { error } = await getClient().storage.from(bucket).remove([`${folder}/${del.dataset.docdel}`]);
+      if (error) { alert("Gagal menghapus: " + error.message); return; }
+      load();
+    });
+    docBoxes.push({ load });
+    load();
+  }
+
+  function initDocs() {
+    staffMode = typeof isStaff !== "undefined" ? isStaff : false;
+    createDocs({ prefix: "dashSucker", bucket: "agronomi-docs", folder: "sucker", label: "Sucker" });
+    createDocs({ prefix: "dashPropping", bucket: "propping-docs", folder: "propping", label: "Propping" });
+  }
+
+  /* tombol Login di hero ikut tombol login di topbar; disembunyikan saat petugas sudah login */
+  document.addEventListener("auth-changed", (e) => {
+    staffMode = !!e.detail?.isStaff;
+    $("heroLoginBtn")?.classList.toggle("hidden", staffMode);
+    if ($("userModeTitle")) {
+      $("userModeTitle").textContent = staffMode ? "Mode Petugas" : "Mode Pengunjung";
+      $("userModeDesc").textContent = staffMode
+        ? "Anda dapat menambah, mengubah, menghapus, dan mengunggah data QC."
+        : "Anda dapat melihat dashboard dan seluruh data QC.";
+    }
+    docBoxes.forEach((d) => d.load());
+  });
+
   /* ---------- INIT ---------- */
   document.addEventListener("DOMContentLoaded", () => {
-    // TODO: ambil data girth & sucker dari Supabase lalu gambar grafik (Chart.js)
+    // TODO: data girth (menunggu detail)
+    $("heroLoginBtn")?.addEventListener("click", () => $("loginBtn")?.click());
+    initHero();
+    initSucker();
+    initDocs();
     initPropping();
   });
 })();
