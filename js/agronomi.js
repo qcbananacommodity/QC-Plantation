@@ -653,10 +653,11 @@
     const locs = new Map();
     const put = (map, key, r, meta) => {
       if (!map.has(key)) map.set(key, { ...meta, u: {} });
-      const cell = (map.get(key).u[r.umur] ||= { k: [], j: [] });
+      const cell = (map.get(key).u[r.umur] ||= { k: [], j: [], c: [] });
       map.get(key).status = r.status;                       // status terbaru
       if (Number.isFinite(r.kebersihan_sucker_pruning)) cell.k.push(+r.kebersihan_sucker_pruning);
       if (Number.isFinite(r.jumlah_sucker)) cell.j.push(+r.jumlah_sucker);
+      if (Number.isFinite(r.calon_anakan)) cell.c.push(+r.calon_anakan);
     };
     rows.sort((x, y) => weekKey(x.week) - weekKey(y.week));
     rows.forEach((r) => {
@@ -667,15 +668,18 @@
     const cells = (item) => {
       const k = umurs.map((u) => mean(item.u[u]?.k || []));
       const j = umurs.map((u) => mean(item.u[u]?.j || []));
+      const c = umurs.map((u) => mean(item.u[u]?.c || []));
       return k.map((v) => `<td style="${sucColor(v)}">${v == null ? "" : fmtPct(v).replace(",0%", "%")}</td>`).join("") +
-             j.map((v) => `<td>${v == null ? "" : v.toFixed(1).replace(".", ",")}</td>`).join("");
+             j.map((v) => `<td>${v == null ? "" : v.toFixed(1).replace(".", ",")}</td>`).join("") +
+             c.map((v) => `<td>${v == null ? "" : v.toFixed(1).replace(".", ",")}</td>`).join("");
     };
 
     head.innerHTML =
       `<tr><th rowspan="2">Status</th><th rowspan="2">PG</th><th rowspan="2">Lokasi</th>
         <th colspan="${umurs.length}">Rata-rata % Kebersihan Sucker per Umur Tanaman</th>
-        <th colspan="${umurs.length}">Rata-rata Jumlah Sucker per Umur Tanaman</th></tr>
-       <tr>${umurs.map((u) => `<th>${u}</th>`).join("")}${umurs.map((u) => `<th>${u}</th>`).join("")}</tr>`;
+        <th colspan="${umurs.length}">Rata-rata Jumlah Sucker per Umur Tanaman</th>
+        <th colspan="${umurs.length}">Rata-rata Calon Anakan Sucker per Umur Tanaman</th></tr>
+       <tr>${[0, 1, 2].map(() => umurs.map((u) => `<th>${u}</th>`).join("")).join("")}</tr>`;
 
     const locRows = [...locs.values()]
       .sort((a, b) => a.pg.localeCompare(b.pg) || String(a.lokasi).localeCompare(String(b.lokasi), undefined, { numeric: true }))
@@ -687,7 +691,7 @@
 
     const total = locRows.length;
     body.innerHTML = total ? locRows.join("")
-      : `<tr><td class="table-empty" colspan="${3 + umurs.length * 2}">Belum ada data.</td></tr>`;
+      : `<tr><td class="table-empty" colspan="${3 + umurs.length * 3}">Belum ada data.</td></tr>`;
     const cnt = $("sucCount");
     if (cnt) cnt.textContent = locs.size.toLocaleString("id-ID");
   }

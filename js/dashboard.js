@@ -346,7 +346,7 @@
     let from = 0;
     while (true) {
       const { data, error } = await sb.from(SUCKER_TABLE)
-        .select("pg,lokasi,status,umur,week,tahun,bulan,kebersihan_sucker_pruning,jumlah_sucker," + QUARTAL_COLS)
+        .select("pg,lokasi,status,umur,week,tahun,bulan,kebersihan_sucker_pruning,jumlah_sucker,calon_anakan," + QUARTAL_COLS)
         .order("id", { ascending: true }).range(from, from + step - 1);
       if (error) throw error;
       all.push(...data);
@@ -383,27 +383,30 @@
       if (!locs.has(key)) locs.set(key, { pg: r.pg, lokasi: r.lokasi, u: {} });
       const item = locs.get(key);
       item.status = r.status;                                   // status terbaru
-      const cell = (item.u[r.umur] ||= { k: [], j: [] });
+      const cell = (item.u[r.umur] ||= { k: [], j: [], c: [] });
       if (Number.isFinite(r.kebersihan_sucker_pruning)) cell.k.push(+r.kebersihan_sucker_pruning);
       if (Number.isFinite(r.jumlah_sucker)) cell.j.push(+r.jumlah_sucker);
+      if (Number.isFinite(r.calon_anakan)) cell.c.push(+r.calon_anakan);
     });
 
     const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
     const cells = (item) =>
       umurs.map((u) => mean(item.u[u]?.k || [])).map((v) => `<td style="${sucColor(v)}">${v == null ? "" : fmtP(v)}</td>`).join("") +
-      umurs.map((u) => mean(item.u[u]?.j || [])).map((v) => `<td>${v == null ? "" : v.toFixed(1).replace(".", ",")}</td>`).join("");
+      umurs.map((u) => mean(item.u[u]?.j || [])).map((v) => `<td>${v == null ? "" : v.toFixed(1).replace(".", ",")}</td>`).join("") +
+      umurs.map((u) => mean(item.u[u]?.c || [])).map((v) => `<td>${v == null ? "" : v.toFixed(1).replace(".", ",")}</td>`).join("");
 
     head.innerHTML =
       `<tr><th rowspan="2">Status</th><th rowspan="2">PG</th><th rowspan="2">Lokasi</th>
         <th colspan="${umurs.length}">Rata-rata % Kebersihan Sucker per Umur Tanaman</th>
-        <th colspan="${umurs.length}">Rata-rata Jumlah Sucker per Umur Tanaman</th></tr>
-       <tr>${umurs.map((u) => `<th>${u}</th>`).join("")}${umurs.map((u) => `<th>${u}</th>`).join("")}</tr>`;
+        <th colspan="${umurs.length}">Rata-rata Jumlah Sucker per Umur Tanaman</th>
+        <th colspan="${umurs.length}">Rata-rata Calon Anakan Sucker per Umur Tanaman</th></tr>
+       <tr>${[0, 1, 2].map(() => umurs.map((u) => `<th>${u}</th>`).join("")).join("")}</tr>`;
 
     const list = [...locs.values()].sort((a, b) =>
       a.pg.localeCompare(b.pg) || String(a.lokasi).localeCompare(String(b.lokasi), undefined, { numeric: true }));
     body.innerHTML = list.length
       ? list.map((l) => `<tr><td>${esc(l.status || "-")}</td><td>${esc(l.pg)}</td><td>${esc(l.lokasi)}</td>${cells(l)}</tr>`).join("")
-      : `<tr><td class="table-empty" colspan="${3 + umurs.length * 2}">Belum ada data sucker.</td></tr>`;
+      : `<tr><td class="table-empty" colspan="${3 + umurs.length * 3}">Belum ada data sucker.</td></tr>`;
 
     // baris header kedua menempel tepat di bawah baris pertama (tanpa celah)
     const h1 = head.rows[0].getBoundingClientRect().height;
@@ -541,6 +544,131 @@
     docBoxes.forEach((d) => d.load());
   });
 
+  /* ---------- RECOVERY A: Potensi & Actual Recovery A + tabel Mayor Defect (per PG, week terakhir) ---------- */
+  const RC_WEEKS = 6;
+  // kelompok kolom tabel Mayor Defect: [label, kolom di incoming_data]
+  const RC_GROUPS = [
+    { name: "HANDLING", cls: "rc-g-handling", cols: [["NB", "mh_nb"], ["SR", "mh_sr"], ["SCRT.", "mh_scrt"], ["F. LTX", "mh_fltx"], ["TB", "mh_tb"], ["DFL", "mh_dfl"], ["KC", "mh_kc"], ["NI", "mh_ni"], ["FPS", "mh_fps"], ["Total", "mh_total"]] },
+    { name: "PLANTATION", cls: "rc-g-plant", cols: [["OB", "mp_ob"], ["CS", "mp_cs"], ["WS", "mp_ws"], ["FRC", "mp_frc"], ["SPC", "mp_spc"], ["SB", "mp_sb"], ["FS", "mp_fs"], ["AN. D,", "mp_and"], ["O. LTX", "mp_oltx"], ["WM/SM", "mp_wmsm"], ["CA", "mp_ca"], ["RR", "mp_rr"], ["Total", "mp_total"]] },
+    { name: "OTHERS", cls: "rc-g-other", cols: [["UC", "mo_uc"], ["OC", "mo_oc"], ["SF", "mo_sf"], ["FG", "mo_fg"], ["SP", "mo_sp"], ["MQ", "mo_mq"], ["MF", "mo_mf"], ["MS", "mo_ms"], ["Total", "mo_total"], ["Total Defect", "m_total_defect"]] }
+  ];
+  const RC_TOTAL_KEYS = new Set(["mh_total", "mp_total", "mo_total", "m_total_defect"]);
+  let rcIds = [];
+
+  const rcRatio = (a, b) => (b > 0 ? ((+a || 0) / b) * 100 : null);
+  const rcPct = (v) => (v == null ? "" : v.toFixed(1).replace(".", ",") + "%");
+  const rcWeekLabel = (w) => `${String(w.tahun).slice(-2)}' ${w.week}`;
+
+  function rcMessage(text) {
+    const grid = $("dashRecoveryGrid");
+    if (grid) grid.innerHTML = `<div class="empty-box">${text}</div>`;
+  }
+
+  async function initRecovery() {
+    const grid = $("dashRecoveryGrid");
+    if (!grid) return;
+    const sb = getClient();
+    if (!sb) { rcMessage("Supabase belum terhubung."); return; }
+
+    const { data, error } = await sb.rpc("get_recovery_a", { jumlah_week: RC_WEEKS });
+    if (error) {
+      console.error(error);
+      const missing = error.code === "PGRST202" || error.code === "42883" || /function|schema cache/i.test(error.message || "");
+      rcMessage(missing
+        ? "Fungsi <b>get_recovery_a</b> belum ada di Supabase. Jalankan <b>05-recovery-a.sql</b> di SQL Editor dulu."
+        : "Data Recovery A tidak bisa dimuat: " + esc(error.message));
+      return;
+    }
+    const weeks = data.weeks || [];
+    if (!weeks.length) { rcMessage("Belum ada data Incoming. Upload di halaman Incoming by Hand."); return; }
+
+    const inc = new Map((data.incoming || []).map((r) => [`${r.pg}|${r.tahun}|${r.week}`, r]));
+    const act = new Map((data.produksi || []).map((r) => [`${r.pg}|${r.tahun}|${r.week}`, Number(r.actual)]));
+    const labels = weeks.map(rcWeekLabel);
+
+    rcIds.forEach((id) => { if (charts[id]) { try { charts[id].destroy(); } catch (e) { /* abaikan */ } delete charts[id]; } });
+    rcIds = [];
+
+    const head1 = RC_GROUPS.map((g) => `<th colspan="${g.cols.length}" class="${g.cls}">${g.name}</th>`).join("");
+    const head2 = RC_GROUPS.map((g) => g.cols.map(([l, k]) =>
+      `<th class="${RC_TOTAL_KEYS.has(k) ? "rc-d-total" : ""}">${esc(l)}</th>`).join("")).join("");
+
+    grid.innerHTML = PG_LIST.map((pg) => {
+      const body = weeks.map((w) => {
+        const r = inc.get(`${pg}|${w.tahun}|${w.week}`);
+        const cells = RC_GROUPS.map((g) => g.cols.map(([, k]) => {
+          const v = r ? rcRatio(r[k], r.total) : null;
+          const cls = [RC_TOTAL_KEYS.has(k) ? "rc-d-total" : "", v === 0 || (r && !r[k]) ? "rc-d-zero" : ""].join(" ").trim();
+          return `<td class="${cls}">${r ? rcPct(v ?? 0) : ""}</td>`;
+        }).join("")).join("");
+        return `<tr><td class="rc-d-week">${rcWeekLabel(w)}</td>${cells}</tr>`;
+      }).join("");
+      return `<div class="rc-row">
+        <div class="chart-card"><h3>Progress Potensi &amp; Actual Recovery A - ${pg}</h3>
+          <div class="chart-box" style="height:320px"><canvas id="dashRecovery${pg}"></canvas></div></div>
+        <div class="chart-card"><h3>Persentase Mayor Defect - ${pg}</h3>
+          <div class="rc-defect-wrap"><table class="rc-defect-table">
+            <thead><tr><th rowspan="2" class="rc-d-week">Week</th>${head1}</tr><tr>${head2}</tr></thead>
+            <tbody>${body}</tbody></table></div></div>
+      </div>`;
+    }).join("");
+
+    PG_LIST.forEach((pg) => {
+      const rows = weeks.map((w) => {
+        const r = inc.get(`${pg}|${w.tahun}|${w.week}`);
+        const good = r ? rcRatio(r.good, r.total) : null;
+        const handling = r ? rcRatio(r.mh_total, r.total) : null;
+        const a = act.get(`${pg}|${w.tahun}|${w.week}`);
+        return {
+          good, handling,
+          plant: r ? rcRatio(r.mp_total, r.total) : null,
+          other: r ? rcRatio(r.mo_total, r.total) : null,
+          potensi: good == null ? null : good + (handling || 0),
+          actual: a == null || Number.isNaN(a) ? null : a
+        };
+      });
+      const bar = (label, key, color) => ({ type: "bar", label, data: rows.map((r) => r[key]), backgroundColor: color, stack: "bars", order: 2 });
+      const line = (label, key, color) => ({
+        type: "line", label, data: rows.map((r) => r[key]), borderColor: color, backgroundColor: color,
+        borderWidth: 3, pointRadius: 2, tension: 0.3, spanGaps: false, stack: "garis-" + key, order: 1   // stack berbeda: garis tidak ditumpuk
+      });
+      const id = "dashRecovery" + pg;
+      rcIds.push(id);
+      drawChart(id, {
+        data: {
+          labels,
+          datasets: [
+            bar("Good Fruit Incoming", "good", "#00c000"),
+            bar("Defect Handling", "handling", "#ffff00"),
+            bar("Defect Plantation", "plant", "#ff0000"),
+            bar("Defect Others", "other", "#000000"),
+            line("Potensi Recovery A", "potensi", "#4472c4"),
+            line("Actual Recovery A", "actual", "#7030a0")
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },      // arahkan ke satu week: semua angkanya tampil
+          plugins: {
+            legend: { position: "bottom", labels: { boxWidth: 14 } },
+            tooltip: {
+              itemSort: (a, b) => b.dataset.order - a.dataset.order || a.datasetIndex - b.datasetIndex,
+              filter: (c) => c.raw != null,
+              callbacks: {
+                title: (items) => "Week " + items[0].label,
+                label: (c) => `${c.dataset.label}: ${rcPct(c.raw)}`
+              }
+            }
+          },
+          scales: {
+            x: { stacked: true },
+            y: { stacked: true, min: 0, max: 100, ticks: { callback: (v) => v + "%" } }
+          }
+        }
+      });
+    });
+  }
+
   /* ---------- INIT ---------- */
   document.addEventListener("DOMContentLoaded", () => {
     // TODO: data girth (menunggu detail)
@@ -549,5 +677,6 @@
     initSucker();
     initDocs();
     initPropping();
+    initRecovery();
   });
 })();
