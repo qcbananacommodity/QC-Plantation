@@ -429,71 +429,12 @@
     refreshView();
   }
 
-  /* ---------- DOKUMENTASI FOTO ---------- */
-  async function loadDocs() {
-    const grid = $("agronomiDocGrid");
-    const { data, error } = await sb.storage.from(DOC_BUCKET).list(DOC_FOLDER, {
-      limit: 100, sortBy: { column: "created_at", order: "desc" }
-    });
-    if (error) {
-      grid.innerHTML = `<div class="empty-box" style="grid-column:1/-1">Dokumentasi tidak bisa dimuat (${esc(error.message)}).</div>`;
-      return;
-    }
-    const files = (data || []).filter((f) => f.id && /\.(jpe?g|png|webp|gif)$/i.test(f.name));
-    if (!files.length) {
-      grid.innerHTML = '<div class="empty-box" style="grid-column:1/-1">Belum ada dokumentasi.</div>';
-      return;
-    }
-    grid.innerHTML = files.map((f) => {
-      const url = sb.storage.from(DOC_BUCKET).getPublicUrl(`${DOC_FOLDER}/${f.name}`).data.publicUrl;
-      const date = f.created_at ? new Date(f.created_at).toLocaleDateString("id-ID") : "";
-      return `<div class="doc-card">
-        <img src="${esc(url)}" alt="Dokumentasi Agronomi" loading="lazy" data-zoom="${esc(url)}">
-        <div class="doc-card-body">${date ? `<small>${date}</small>` : ""}
-          ${staffMode ? `<button class="icon-btn delete-btn" style="margin-top:6px" data-docdel="${esc(f.name)}">🗑 Hapus</button>` : ""}
-        </div></div>`;
-    }).join("");
-  }
-
-  async function uploadDocs(files) {
-    const btn = $("agronomiDocUploadBtn");
-    const label = btn.textContent;
-    btn.disabled = true;
-    try {
-      let i = 0;
-      for (const f of files) {
-        i++;
-        btn.textContent = `Upload ${i}/${files.length}...`;
-        const safe = f.name.replace(/[^\w.\-]/g, "_");
-        const { error } = await sb.storage.from(DOC_BUCKET)
-          .upload(`${DOC_FOLDER}/${Date.now()}_${i}_${safe}`, f, { contentType: f.type });
-        if (error) throw error;
-      }
-      await loadDocs();
-    } catch (err) {
-      console.error(err);
-      alert("Upload foto gagal: " + (err.message || err));
-    } finally {
-      btn.disabled = false;
-      btn.textContent = label;
-      $("agronomiDocInput").value = "";
-    }
-  }
-
-  async function deleteDoc(name) {
-    if (!confirm("Hapus foto ini?")) return;
-    const { error } = await sb.storage.from(DOC_BUCKET).remove([`${DOC_FOLDER}/${name}`]);
-    if (error) { alert("Gagal menghapus: " + error.message); return; }
-    loadDocs();
-  }
-
   /* ---------- STAFF / LOGIN (dikelola app.js) ---------- */
   let ready = false;
   document.addEventListener("auth-changed", (e) => {
     staffMode = !!e.detail?.isStaff;
     if (!ready) return;
     renderTable();
-    loadDocs();
   });
 
   /* ---------- GRAFIK QUARTAL (Down Grade / Under Standard / Standard / Satisfactory per umur analisis) ---------- */
@@ -738,14 +679,9 @@
     document.querySelectorAll("[data-close-manual]").forEach((el) => el.addEventListener("click", closeManual));
     $("agronomiManualForm").addEventListener("submit", saveManual);
 
-    $("agronomiDocUploadBtn").addEventListener("click", () => $("agronomiDocInput").click());
-    $("agronomiDocInput").addEventListener("change", (e) => { if (e.target.files.length) uploadDocs([...e.target.files]); });
-    $("agronomiDocGrid").addEventListener("click", (e) => {
-      const img = e.target.closest("img[data-zoom]");
-      if (img) return window.open(img.dataset.zoom, "_blank");
-      const del = e.target.closest("button[data-docdel]");
-      if (del) deleteDoc(del.dataset.docdel);
-    });
+    // Dokumentasi: bucket + folder SAMA dengan Dokumentasi Sucker di dashboard
+    createDocGallery({ gridId: "agronomiDocGrid", btnId: "agronomiDocUploadBtn", inputId: "agronomiDocInput",
+      bucket: "agronomi-docs", folder: "agronomi", legacyFolders: ["sucker"], label: "Agronomi" });
 
     staffMode = typeof isStaff !== "undefined" ? isStaff : false;
 
@@ -759,6 +695,5 @@
         `<tr><td class="table-empty">Gagal memuat data: ${esc(err.message || err)}</td></tr>`;
     }
     ready = true;
-    loadDocs();
   });
 })();

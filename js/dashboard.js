@@ -454,81 +454,14 @@
      Sucker   : bucket agronomi-docs, folder sucker
      Propping : bucket propping-docs, folder propping (sama dengan halaman Propping, jadi fotonya sama) */
   let staffMode = false;
-  const docBoxes = [];
-
-  function createDocs({ prefix, bucket, folder, label }) {
-    const grid = $(prefix + "DocGrid"), btn = $(prefix + "DocUploadBtn"), input = $(prefix + "DocInput");
-    if (!grid || !btn || !input) return;
-
-    async function load() {
-      const sb = getClient();
-      if (!sb) return;
-      const { data, error } = await sb.storage.from(bucket).list(folder, {
-        limit: 100, sortBy: { column: "created_at", order: "desc" }
-      });
-      if (error) {
-        grid.innerHTML = `<div class="empty-box" style="grid-column:1/-1">Dokumentasi tidak bisa dimuat (${esc(error.message)}).</div>`;
-        return;
-      }
-      const files = (data || []).filter((f) => f.id && /\.(jpe?g|png|webp|gif)$/i.test(f.name));
-      if (!files.length) {
-        grid.innerHTML = '<div class="empty-box" style="grid-column:1/-1">Belum ada dokumentasi.</div>';
-        return;
-      }
-      grid.innerHTML = files.map((f) => {
-        const url = sb.storage.from(bucket).getPublicUrl(`${folder}/${f.name}`).data.publicUrl;
-        const date = f.created_at ? new Date(f.created_at).toLocaleDateString("id-ID") : "";
-        return `<div class="doc-card">
-          <img src="${esc(url)}" alt="Dokumentasi ${label}" loading="lazy" data-zoom="${esc(url)}">
-          <div class="doc-card-body">${date ? `<small>${date}</small>` : ""}
-            ${staffMode ? `<button class="icon-btn delete-btn" style="margin-top:6px" data-docdel="${esc(f.name)}">🗑 Hapus</button>` : ""}
-          </div></div>`;
-      }).join("");
-    }
-
-    async function upload(files) {
-      const sb = getClient(), old = btn.textContent;
-      btn.disabled = true;
-      try {
-        let i = 0;
-        for (const f of files) {
-          i++;
-          btn.textContent = `Upload ${i}/${files.length}...`;
-          const safe = f.name.replace(/[^\w.\-]/g, "_");
-          const { error } = await sb.storage.from(bucket)
-            .upload(`${folder}/${Date.now()}_${i}_${safe}`, f, { contentType: f.type });
-          if (error) throw error;
-        }
-        await load();
-      } catch (err) {
-        console.error(err);
-        alert("Upload foto gagal: " + (err.message || err));
-      } finally {
-        btn.disabled = false;
-        btn.textContent = old;
-        input.value = "";
-      }
-    }
-
-    btn.addEventListener("click", () => input.click());
-    input.addEventListener("change", (e) => { if (e.target.files.length) upload([...e.target.files]); });
-    grid.addEventListener("click", async (e) => {
-      const img = e.target.closest("img[data-zoom]");
-      if (img) return window.open(img.dataset.zoom, "_blank");
-      const del = e.target.closest("button[data-docdel]");
-      if (!del || !confirm("Hapus foto ini?")) return;
-      const { error } = await getClient().storage.from(bucket).remove([`${folder}/${del.dataset.docdel}`]);
-      if (error) { alert("Gagal menghapus: " + error.message); return; }
-      load();
-    });
-    docBoxes.push({ load });
-    load();
-  }
 
   function initDocs() {
     staffMode = typeof isStaff !== "undefined" ? isStaff : false;
-    createDocs({ prefix: "dashSucker", bucket: "agronomi-docs", folder: "sucker", label: "Sucker" });
-    createDocs({ prefix: "dashPropping", bucket: "propping-docs", folder: "propping", label: "Propping" });
+    // Sucker memakai folder "agronomi" => fotonya SAMA dengan halaman Agronomi (folder lama "sucker" tetap ikut tampil)
+    createDocGallery({ gridId: "dashSuckerDocGrid", btnId: "dashSuckerDocUploadBtn", inputId: "dashSuckerDocInput",
+      bucket: "agronomi-docs", folder: "agronomi", legacyFolders: ["sucker"], label: "Sucker" });
+    createDocGallery({ gridId: "dashProppingDocGrid", btnId: "dashProppingDocUploadBtn", inputId: "dashProppingDocInput",
+      bucket: "propping-docs", folder: "propping", label: "Propping" });
   }
 
   /* tombol Login di hero ikut tombol login di topbar; disembunyikan saat petugas sudah login */
@@ -541,7 +474,6 @@
         ? "Anda dapat menambah, mengubah, menghapus, dan mengunggah data QC."
         : "Anda dapat melihat dashboard dan seluruh data QC.";
     }
-    docBoxes.forEach((d) => d.load());
   });
 
   /* ---------- RECOVERY A: Potensi & Actual Recovery A + tabel Mayor Defect (per PG, week terakhir) ---------- */
