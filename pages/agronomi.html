@@ -159,10 +159,32 @@
       <div class="table-toolbar">
         <div>
           <h3>Data Agronomi</h3>
-          <div class="table-note">Filter tahun dan PG di atas berlaku untuk grafik dan tabel.</div>
+          <div class="table-note">Tahun dan PG di atas ikut berlaku untuk tabel. Filter di bawah ini <b>hanya memengaruhi tabel</b>, tidak mengubah grafik.</div>
         </div>
         <div class="table-note"><b id="agronomiRecordCount">0</b> data tampil</div>
       </div>
+
+      <!-- FILTER TABEL (saling terhubung: Status & Umur -> Wilayah -> Lokasi -> Week) -->
+      <section class="filter-bar table-filters">
+        <div class="filter-group">
+          <label for="statusUmurFilter">🌱 STATUS & UMUR</label>
+          <select id="statusUmurFilter"><option value="all">Semua Status & Umur</option></select>
+        </div>
+        <div class="filter-group">
+          <label for="wilayahFilter">📍 WILAYAH</label>
+          <select id="wilayahFilter"><option value="all">Semua Wilayah</option></select>
+        </div>
+        <div class="filter-group">
+          <label for="lokasiFilter">📍 LOKASI</label>
+          <select id="lokasiFilter"><option value="all">Semua Lokasi</option></select>
+        </div>
+        <div class="filter-group">
+          <label for="weekFilter">🗓️ WEEK</label>
+          <select id="weekFilter"><option value="all">Semua Week</option></select>
+        </div>
+        <button id="agronomiTableReset" class="btn btn-reset">↻ Reset</button>
+      </section>
+
       <div class="table-wrap">
         <table class="data-table">
           <thead><tr id="agronomiTableHead"></tr></thead>

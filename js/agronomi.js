@@ -67,7 +67,7 @@
 
   const REQUIRED_KEYS = ["pg", "lokasi", "tanggal", "status_umur"];
   const PG_LIST = ["PG1", "PG2", "PG3", "PG4"];
-  const agronomiState = { rows: [], year: "all", pg: "all", page: 1, pageSize: 20 };
+  const agronomiState = { rows: [], year: "all", pg: "all", statusUmur: "all", wilayah: "all", lokasi: "all", week: "all", page: 1, pageSize: 20 };
   let sb = null;
   let staffMode = false;
 
@@ -166,6 +166,41 @@
       (pg === "all" || r.pg === pg));
   }
 
+  const trim = (v) => String(v ?? "").trim();
+
+  /* Filter tabel yang saling terhubung: Status & Umur -> Wilayah -> Lokasi -> Week.
+     Pilihannya hanya berisi data yang cocok dengan Tahun + PG (filter atas) dan filter sebelumnya.
+     Filter ini hanya memengaruhi tabel "Data Agronomi". */
+  const TABLE_FILTERS = [
+    { id: "statusUmurFilter", key: "statusUmur", all: "Semua Status & Umur", field: (r) => r.status_umur },
+    { id: "wilayahFilter", key: "wilayah", all: "Semua Wilayah", field: (r) => r.wilayah },
+    { id: "lokasiFilter", key: "lokasi", all: "Semua Lokasi", field: (r) => r.lokasi },
+    { id: "weekFilter", key: "week", all: "Semua Week", field: (r) => r.week,
+      sort: (a, b) => weekKey(a) - weekKey(b) }
+  ];
+
+  function updateTableFilters() {
+    const st = agronomiState;
+    let rows = filteredRows();                                   // Tahun + PG
+    TABLE_FILTERS.forEach((f) => {
+      const values = [...new Set(rows.map((r) => trim(f.field(r))).filter(Boolean))]
+        .sort(f.sort || ((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" })));
+      const sel = $(f.id);
+      if (!sel) return;
+      sel.innerHTML = `<option value="all">${f.all}</option>` +
+        values.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+      if (!values.includes(st[f.key])) st[f.key] = "all";        // pilihan lama tidak cocok lagi -> kembali ke "Semua"
+      sel.value = st[f.key];
+      if (st[f.key] !== "all") rows = rows.filter((r) => trim(f.field(r)) === st[f.key]);
+    });
+  }
+
+  function tableRows() {
+    const st = agronomiState;
+    return filteredRows().filter((r) =>
+      TABLE_FILTERS.every((f) => st[f.key] === "all" || trim(f.field(r)) === st[f.key]));
+  }
+
   function fillYearFilter() {
     const sel = $("yearFilter");
     const years = [...new Set(agronomiState.rows.map((r) => r.tahun).filter((v) => v != null))].sort((a, b) => b - a);
@@ -194,7 +229,7 @@
   }
 
   function renderTable() {
-    const rows = filteredRows();
+    const rows = tableRows();
     const st = agronomiState;
     $("agronomiRecordCount").textContent = rows.length.toLocaleString("id-ID");
 
@@ -236,7 +271,7 @@
     box.innerHTML = html;
   }
 
-  function refreshView() { renderTable(); renderSuckerLoc(); renderQuartalCharts(); }
+  function refreshView() { updateTableFilters(); renderTable(); renderSuckerLoc(); renderQuartalCharts(); }
 
   /* ---------- UPLOAD EXCEL ---------- */
   function sheetRows(wb, name) {
@@ -657,6 +692,19 @@
       $("yearFilter").value = "all"; $("pgFilter").value = "all";
       if ($("agronomiAgeFilter")) $("agronomiAgeFilter").selectedIndex = 0;
       refreshView();
+    });
+
+    // Filter tabel (saling terhubung) -> hanya tabel Data Agronomi
+    TABLE_FILTERS.forEach((f) => $(f.id)?.addEventListener("change", (e) => {
+      agronomiState[f.key] = e.target.value; agronomiState.page = 1;
+      updateTableFilters();
+      renderTable();
+    }));
+    $("agronomiTableReset")?.addEventListener("click", () => {
+      TABLE_FILTERS.forEach((f) => { agronomiState[f.key] = "all"; });
+      agronomiState.page = 1;
+      updateTableFilters();
+      renderTable();
     });
 
     $("agronomiAgeFilter")?.addEventListener("change", renderQuartalCharts);

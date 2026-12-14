@@ -37,7 +37,7 @@
 
   const REQUIRED_KEYS = ["block", "tanggal"];
   const PG_LIST = ["PG1", "PG2", "PG3", "PG4"];
-  const proppingState = { rows: [], year: "all", pg: "all", mode: "all", page: 1, pageSize: 20 };
+  const proppingState = { rows: [], year: "all", mode: "all", pg: "all", wilayah: "all", lokasi: "all", week: "all", standar: "all", page: 1, pageSize: 20 };
   let sb = null;
   let staffMode = false;
   let charts = {};
@@ -132,11 +132,40 @@
     proppingState.rows = all;
   }
 
+  const trim = (v) => String(v ?? "").trim();
+
+  /* Filter tabel yang saling terhubung: PG -> Wilayah -> Lokasi -> Week -> Standar.
+     Pilihan tiap filter hanya berisi data yang cocok dengan Tahun dan filter sebelumnya. */
+  const TABLE_FILTERS = [
+    { id: "pgFilter", key: "pg", all: "Semua PG", field: (r) => r.pg },
+    { id: "wilayahFilter", key: "wilayah", all: "Semua Wilayah", field: (r) => r.wilayah },
+    { id: "lokasiFilter", key: "lokasi", all: "Semua Lokasi", field: (r) => r.block },
+    { id: "weekFilter", key: "week", all: "Semua Week", field: (r) => r.wk,
+      sort: (a, b) => (parseWeek(a)?.key ?? 0) - (parseWeek(b)?.key ?? 0) },
+    { id: "standardFilter", key: "standar", all: "Semua", field: (r) => r.status_95 }
+  ];
+
+  const byYear = (r) => proppingState.year === "all" || String(r.tahun) === String(proppingState.year);
+
+  function updateTableFilters() {
+    const st = proppingState;
+    let rows = st.rows.filter(byYear);
+    TABLE_FILTERS.forEach((f) => {
+      const values = [...new Set(rows.map((r) => trim(f.field(r))).filter(Boolean))]
+        .sort(f.sort || ((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" })));
+      const sel = $(f.id);
+      sel.innerHTML = `<option value="all">${f.all}</option>` +
+        values.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+      if (!values.includes(st[f.key])) st[f.key] = "all";   // pilihan lama tidak cocok lagi -> kembali ke "Semua"
+      sel.value = st[f.key];
+      if (st[f.key] !== "all") rows = rows.filter((r) => trim(f.field(r)) === st[f.key]);
+    });
+  }
+
   function filteredRows() {
-    const { rows, year, pg } = proppingState;
-    return rows.filter((r) =>
-      (year === "all" || String(r.tahun) === String(year)) &&
-      (pg === "all" || r.pg === pg));
+    const st = proppingState;
+    return st.rows.filter((r) => byYear(r) &&
+      TABLE_FILTERS.every((f) => st[f.key] === "all" || trim(f.field(r)) === st[f.key]));
   }
 
   function fillYearFilter() {
@@ -472,7 +501,7 @@
     box.innerHTML = html;
   }
 
-  function refreshView() { renderChart(); renderTable(); }
+  function refreshView() { updateTableFilters(); renderChart(); renderTable(); }
 
   /* ---------- UPLOAD EXCEL ---------- */
   function pickSheet(wb) {
@@ -661,13 +690,28 @@
     buildManualForm();
 
     // Filter
-    $("yearFilter").addEventListener("change", (e) => { proppingState.year = e.target.value; proppingState.page = 1; refreshView(); });
-    $("modeFilter").addEventListener("change", (e) => { proppingState.mode = e.target.value; renderChart(); });
-    $("pgFilter").addEventListener("change", (e) => { proppingState.pg = e.target.value; proppingState.page = 1; renderTable(); });
+    const st = proppingState;
+
+    // Filter atas: Tahun -> grafik + tabel | Propping (Semua/PG/Wilayah) -> hanya grafik
+    $("yearFilter").addEventListener("change", (e) => { st.year = e.target.value; st.page = 1; refreshView(); });
+    $("modeFilter").addEventListener("change", (e) => { st.mode = e.target.value; renderChart(); });
     $("resetFilters").addEventListener("click", () => {
-      proppingState.year = "all"; proppingState.pg = "all"; proppingState.mode = "all"; proppingState.page = 1;
-      $("yearFilter").value = "all"; $("pgFilter").value = "all"; $("modeFilter").value = "all";
+      st.year = "all"; st.mode = "all"; st.page = 1;
+      $("yearFilter").value = "all"; $("modeFilter").value = "all";
       refreshView();
+    });
+
+    // Filter tabel (saling terhubung) -> hanya tabel
+    TABLE_FILTERS.forEach((f) => $(f.id).addEventListener("change", (e) => {
+      st[f.key] = e.target.value; st.page = 1;
+      updateTableFilters();
+      renderTable();
+    }));
+    $("tableReset").addEventListener("click", () => {
+      TABLE_FILTERS.forEach((f) => { st[f.key] = "all"; });
+      st.page = 1;
+      updateTableFilters();
+      renderTable();
     });
 
     // Tabel: paginasi & hapus

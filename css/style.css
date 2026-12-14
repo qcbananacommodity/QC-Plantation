@@ -259,6 +259,9 @@ button, input, select, textarea { font: inherit; }
   outline: none;
 }
 
+/* Filter di dalam panel tabel: tidak menempel, tanpa bayangan */
+.filter-bar.table-filters { position: static; box-shadow: none; margin: 16px; }
+
 .table-panel {
   background: var(--white);
   border: 1px solid var(--border);
