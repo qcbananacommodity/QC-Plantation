@@ -99,8 +99,11 @@ function openLightbox(url, caption = "") {
 /* ---------- Dokumentasi foto (dipakai SEMUA halaman & dashboard) ----------
    - Foto disimpan di Supabase Storage, keterangannya di tabel "dokumentasi".
    - Saat upload, petugas WAJIB mengetik keterangan foto.
+   - Tampil 8 foto terbaru; kolom pencarian mencari ke SEMUA foto berdasarkan keterangan.
    - Halaman dan dashboard yang memakai bucket + folder yang sama menampilkan foto yang sama. */
 const DOC_CAPTION_TABLE = "dokumentasi";
+const DOC_LATEST_COUNT = 8;      // jumlah foto terbaru yang ditampilkan
+const DOC_SEARCH_LIMIT = 60;     // batas hasil pencarian
 
 function createDocGallery({ gridId, btnId, inputId, bucket, folder, legacyFolders = [], label }) {
   const grid = document.getElementById(gridId);
@@ -113,10 +116,61 @@ function createDocGallery({ gridId, btnId, inputId, bucket, folder, legacyFolder
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const msg = (t) => `<div class="empty-box" style="grid-column:1/-1">${t}</div>`;
 
-  async function load() {
+  // kolom pencarian (dibuat otomatis di atas galeri)
+  const searchWrap = document.createElement("div");
+  searchWrap.className = "doc-search";
+  searchWrap.innerHTML = `<input type="search" placeholder="🔎 Cari foto berdasarkan keterangan..." autocomplete="off">
+    <small class="doc-info"></small>`;
+  grid.parentNode.insertBefore(searchWrap, grid);
+  const searchInput = searchWrap.querySelector("input");
+  const info = searchWrap.querySelector(".doc-info");
+
+  function render(items, emptyText) {
+    if (!items.length) { grid.innerHTML = msg(emptyText); return; }
+    const petugas = typeof isStaff !== "undefined" && isStaff;
+    grid.innerHTML = items.map((x) => {
+      const url = qcSupabase.storage.from(bucket).getPublicUrl(x.path).data.publicUrl;
+      const date = x.created_at ? new Date(x.created_at).toLocaleDateString("id-ID") : "";
+      return `<div class="doc-card">
+        <img src="${escape(url)}" alt="${escape(x.cap || "Dokumentasi " + label)}" loading="lazy" data-zoom="${escape(url)}" data-caption="${escape(x.cap || "")}">
+        <div class="doc-card-body">
+          ${x.cap ? `<p class="doc-caption">${escape(x.cap)}</p>` : ""}
+          ${date ? `<small>${date}</small>` : ""}
+          ${petugas ? `<div class="doc-actions">
+            <button class="icon-btn edit-btn" data-docedit="${escape(x.path)}" data-cap="${escape(x.cap || "")}">✏️ Edit</button>
+            <button class="icon-btn delete-btn" data-docdel="${escape(x.path)}">🗑 Hapus</button>
+          </div>` : ""}
+        </div></div>`;
+    }).join("");
+  }
+
+  // pencarian: ke SEMUA foto, berdasarkan keterangan
+  async function search(keyword) {
+    const like = keyword.replace(/[\\%_]/g, "\\$&");
+    const results = await Promise.all(folders.map((f) => qcSupabase.from(DOC_CAPTION_TABLE)
+      .select("path,keterangan,created_at")
+      .like("path", `${bucket}/${f}/%`)
+      .ilike("keterangan", `%${like}%`)
+      .order("created_at", { ascending: false })
+      .limit(DOC_SEARCH_LIMIT)));
+
+    const failed = results.find((r) => r.error);
+    if (failed) { grid.innerHTML = msg(`Pencarian gagal (${escape(failed.error.message)}).`); info.textContent = ""; return; }
+
+    const items = results.flatMap((r) => r.data || [])
+      .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+      .slice(0, DOC_SEARCH_LIMIT)
+      .map((r) => ({ path: r.path.slice(bucket.length + 1), created_at: r.created_at, cap: r.keterangan }));
+
+    info.textContent = items.length ? `${items.length} foto ditemukan` : "";
+    render(items, `Tidak ada foto dengan keterangan "${escape(keyword)}".`);
+  }
+
+  // tampilan awal: foto terbaru
+  async function latest() {
     const results = await Promise.all(folders.map(async (f) => {
       const { data, error } = await qcSupabase.storage.from(bucket)
-        .list(f, { limit: 100, sortBy: { column: "created_at", order: "desc" } });
+        .list(f, { limit: DOC_LATEST_COUNT, sortBy: { column: "created_at", order: "desc" } });
       return { f, data: data || [], error };
     }));
 
@@ -129,42 +183,48 @@ function createDocGallery({ gridId, btnId, inputId, bucket, folder, legacyFolder
     const files = results.flatMap((r) => r.data
       .filter((x) => x.id && /\.(jpe?g|png|webp|gif)$/i.test(x.name))
       .map((x) => ({ path: `${r.f}/${x.name}`, created_at: x.created_at })))
-      .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+      .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+      .slice(0, DOC_LATEST_COUNT);
 
-    if (!files.length) { grid.innerHTML = msg("Belum ada dokumentasi."); return; }
+    if (files.length) {
+      const { data: rows, error: capErr } = await qcSupabase.from(DOC_CAPTION_TABLE)
+        .select("path,keterangan").in("path", files.map((x) => `${bucket}/${x.path}`));
+      if (capErr) console.warn("Keterangan foto belum bisa dimuat (tabel 'dokumentasi' sudah dibuat?):", capErr.message);
+      const caps = {};
+      (rows || []).forEach((r) => { caps[r.path] = r.keterangan; });
+      files.forEach((x) => { x.cap = caps[`${bucket}/${x.path}`]; });
+    }
 
-    // ambil keterangan foto
-    const captions = {};
-    const { data: rows, error: capErr } = await qcSupabase.from(DOC_CAPTION_TABLE)
-      .select("path,keterangan").in("path", files.map((x) => `${bucket}/${x.path}`));
-    if (capErr) console.warn("Keterangan foto belum bisa dimuat (tabel 'dokumentasi' sudah dibuat?):", capErr.message);
-    (rows || []).forEach((r) => { captions[r.path] = r.keterangan; });
-
-    const petugas = typeof isStaff !== "undefined" && isStaff;
-    grid.innerHTML = files.map((x) => {
-      const url = qcSupabase.storage.from(bucket).getPublicUrl(x.path).data.publicUrl;
-      const date = x.created_at ? new Date(x.created_at).toLocaleDateString("id-ID") : "";
-      const cap = captions[`${bucket}/${x.path}`];
-      return `<div class="doc-card">
-        <img src="${escape(url)}" alt="${escape(cap || "Dokumentasi " + label)}" loading="lazy" data-zoom="${escape(url)}" data-caption="${escape(cap || '')}">
-        <div class="doc-card-body">
-          ${cap ? `<p class="doc-caption">${escape(cap)}</p>` : ""}
-          ${date ? `<small>${date}</small>` : ""}
-          ${petugas ? `<button class="icon-btn delete-btn" style="margin-top:6px" data-docdel="${escape(x.path)}">🗑 Hapus</button>` : ""}
-        </div></div>`;
-    }).join("");
+    info.textContent = files.length ? `Menampilkan ${files.length} foto terbaru` : "";
+    render(files, "Belum ada dokumentasi.");
   }
 
-  function askCaption(count) {
+  async function load() {
+    const keyword = searchInput.value.trim();
+    return keyword ? search(keyword) : latest();
+  }
+
+  function askCaption(count, initial = "", question = "") {
     while (true) {
-      const t = prompt(
-        count > 1
-          ? `Ketik keterangan foto (berlaku untuk ${count} foto yang dipilih):`
-          : "Ketik keterangan foto:");
+      const text = question || (count > 1
+        ? `Ketik keterangan foto (berlaku untuk ${count} foto yang dipilih):`
+        : "Ketik keterangan foto:");
+      const t = prompt(text, initial);
       if (t === null) return null;                       // dibatalkan
       if (t.trim()) return t.trim();
       alert("Keterangan foto wajib diisi.");
     }
+  }
+
+  async function editCaption(path, current) {
+    if (typeof isStaff === "undefined" || !isStaff) { alert("Hanya petugas yang dapat mengedit keterangan."); return; }
+    const next = askCaption(1, current, "Edit keterangan foto:");
+    if (next === null || next === current) return;
+    // upsert: foto lama yang belum punya keterangan juga bisa diberi keterangan
+    const { error } = await qcSupabase.from(DOC_CAPTION_TABLE)
+      .upsert({ path: `${bucket}/${path}`, keterangan: next }, { onConflict: "path" });
+    if (error) { alert("Keterangan gagal disimpan: " + error.message); return; }
+    load();
   }
 
   async function upload(files) {
@@ -190,6 +250,7 @@ function createDocGallery({ gridId, btnId, inputId, bucket, folder, legacyFolder
                 "\n\nPastikan tabel 'dokumentasi' sudah dibuat di Supabase.");
         }
       }
+      searchInput.value = "";          // kembali ke tampilan foto terbaru supaya foto baru langsung terlihat
       await load();
     } catch (err) {
       console.error(err);
@@ -201,11 +262,15 @@ function createDocGallery({ gridId, btnId, inputId, bucket, folder, legacyFolder
     }
   }
 
+  let timer;
+  searchInput.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(load, 300); });
   btn.addEventListener("click", () => input.click());
   input.addEventListener("change", (e) => { if (e.target.files.length) upload([...e.target.files]); });
   grid.addEventListener("click", async (e) => {
     const img = e.target.closest("img[data-zoom]");
     if (img) return openLightbox(img.dataset.zoom, img.dataset.caption || "");
+    const edit = e.target.closest("button[data-docedit]");
+    if (edit) return editCaption(edit.dataset.docedit, edit.dataset.cap || "");
     const del = e.target.closest("button[data-docdel]");
     if (!del || !confirm("Hapus foto ini?")) return;
     const path = del.dataset.docdel;

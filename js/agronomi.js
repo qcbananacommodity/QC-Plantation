@@ -559,16 +559,17 @@
   }
 
   /* ---------- REKAP SUCKER PER LOKASI PER UMUR (pilih Week) ---------- */
-  // Warna sel kebersihan (%) — ubah angkanya kalau standar berbeda
-  const SUC_GREEN = 80, SUC_YELLOW = 50;
+  // Warna sel kebersihan (%): merah < 60, kuning 60-90, hijau > 90 — ubah angkanya di bawah kalau standar berbeda
+  const SUC_RED_BELOW = 60, SUC_YELLOW_MAX = 90;   // merah < 60, kuning 60-90, hijau > 90
   const weekKey = (w) => { const m = String(w || "").match(/^(\d+)\D+(\d{2})$/); return m ? +m[2] * 100 + +m[1] : 0; };
   const sucState = { week: null };
 
   function sucColor(v) {
     if (v == null) return "";
-    if (v >= SUC_GREEN) return "background:#2e9e5b;color:#fff";
-    if (v >= SUC_YELLOW) return "background:#ffe14d;color:#3d3300";
-    return "background:#e53935;color:#fff";
+    v = Math.round(v * 100) / 100;                                   // 59,996 dianggap 60
+    if (v < SUC_RED_BELOW) return "background:#e53935;color:#fff";        // 0 - 59,99  : merah
+    if (v <= SUC_YELLOW_MAX) return "background:#ffe14d;color:#3d3300";   // 60 - 90    : kuning
+    return "background:#2e9e5b;color:#fff";                               // di atas 90 : hijau
   }
 
   function renderSuckerLoc() {
