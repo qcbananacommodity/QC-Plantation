@@ -55,7 +55,7 @@
       <div>
         <span class="eyebrow">Data QC Plantation</span>
         <h2>🎍 Propping</h2>
-        <p>Monitoring pengamatan propping tanaman.</p>
+        <p>Data Pengamatan Propping.</p>
       </div>
       <div class="page-actions">
         <button id="proppingUploadBtn" class="btn btn-light staff-only hidden">📤 Upload Excel</button>
@@ -191,7 +191,7 @@
       <div class="table-toolbar">
         <div>
           <h3>Data Pengamatan Propping</h3>
-          <div class="table-note">Tahun di atas ikut berlaku untuk tabel. Filter di bawah ini <b>hanya memengaruhi tabel</b>, tidak mengubah grafik.</div>
+          <div class="table-note">Gunakan fitur filter untuk mempermudah pencarian data.</div>
         </div>
         <div class="table-note"><b id="proppingRecordCount">0</b> data tampil</div>
       </div>
@@ -208,7 +208,8 @@
         </div>
         <div class="filter-group">
           <label for="lokasiFilter">📍 LOKASI</label>
-          <select id="lokasiFilter"><option value="all">Semua Lokasi</option></select>
+          <input id="lokasiFilter" type="search" list="lokasiList" placeholder="Cari lokasi, mis. 038E" autocomplete="off">
+          <datalist id="lokasiList"></datalist>
         </div>
         <div class="filter-group">
           <label for="weekFilter">🗓️ WEEK</label>

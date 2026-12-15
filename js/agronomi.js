@@ -174,31 +174,43 @@
   const TABLE_FILTERS = [
     { id: "statusUmurFilter", key: "statusUmur", all: "Semua Status & Umur", field: (r) => r.status_umur },
     { id: "wilayahFilter", key: "wilayah", all: "Semua Wilayah", field: (r) => r.wilayah },
-    { id: "lokasiFilter", key: "lokasi", all: "Semua Lokasi", field: (r) => r.lokasi },
+    { id: "lokasiFilter", key: "lokasi", all: "Semua Lokasi", field: (r) => r.lokasi, text: true, list: "lokasiList" },
     { id: "weekFilter", key: "week", all: "Semua Week", field: (r) => r.week,
       sort: (a, b) => weekKey(a) - weekKey(b) }
   ];
 
+  /* cocokkan satu baris dengan satu filter; filter "text" (Lokasi) = mengandung teks yang diketik */
+  const matchFilter = (f, r) => {
+    const want = agronomiState[f.key];
+    if (want === "all") return true;
+    const v = trim(f.field(r));
+    return f.text ? v.toLowerCase().includes(want.toLowerCase()) : v === want;
+  };
+
   function updateTableFilters() {
     const st = agronomiState;
-    let rows = filteredRows();                                   // Tahun + PG
+    let rows = filteredRows();
     TABLE_FILTERS.forEach((f) => {
       const values = [...new Set(rows.map((r) => trim(f.field(r))).filter(Boolean))]
         .sort(f.sort || ((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" })));
       const sel = $(f.id);
       if (!sel) return;
-      sel.innerHTML = `<option value="all">${f.all}</option>` +
-        values.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
-      if (!values.includes(st[f.key])) st[f.key] = "all";        // pilihan lama tidak cocok lagi -> kembali ke "Semua"
-      sel.value = st[f.key];
-      if (st[f.key] !== "all") rows = rows.filter((r) => trim(f.field(r)) === st[f.key]);
+      if (f.text) {                                          // kotak ketik + daftar saran
+        $(f.list).innerHTML = values.map((v) => `<option value="${esc(v)}"></option>`).join("");
+        const shown = st[f.key] === "all" ? "" : st[f.key];
+        if (trim(sel.value) !== shown) sel.value = shown;      // jangan mengganggu teks yang sedang diketik
+      } else {
+        sel.innerHTML = `<option value="all">${f.all}</option>` +
+          values.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+        if (!values.includes(st[f.key])) st[f.key] = "all";   // pilihan lama tidak cocok lagi -> kembali ke "Semua"
+        sel.value = st[f.key];
+      }
+      if (st[f.key] !== "all") rows = rows.filter((r) => matchFilter(f, r));
     });
   }
 
   function tableRows() {
-    const st = agronomiState;
-    return filteredRows().filter((r) =>
-      TABLE_FILTERS.every((f) => st[f.key] === "all" || trim(f.field(r)) === st[f.key]));
+    return filteredRows().filter((r) => TABLE_FILTERS.every((f) => matchFilter(f, r)));
   }
 
   function fillYearFilter() {
@@ -695,11 +707,18 @@
     });
 
     // Filter tabel (saling terhubung) -> hanya tabel Data Agronomi
-    TABLE_FILTERS.forEach((f) => $(f.id)?.addEventListener("change", (e) => {
-      agronomiState[f.key] = e.target.value; agronomiState.page = 1;
-      updateTableFilters();
-      renderTable();
-    }));
+    TABLE_FILTERS.forEach((f) => {
+      const apply = (value) => { agronomiState[f.key] = value; agronomiState.page = 1; updateTableFilters(); renderTable(); };
+      let timer;
+      if (f.text) {                                            // Lokasi: bisa diketik
+        $(f.id)?.addEventListener("input", (e) => {
+          clearTimeout(timer);
+          timer = setTimeout(() => apply(e.target.value.trim() || "all"), 250);
+        });
+      } else {
+        $(f.id)?.addEventListener("change", (e) => apply(e.target.value));
+      }
+    });
     $("agronomiTableReset")?.addEventListener("click", () => {
       TABLE_FILTERS.forEach((f) => { agronomiState[f.key] = "all"; });
       agronomiState.page = 1;

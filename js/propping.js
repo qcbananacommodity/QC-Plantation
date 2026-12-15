@@ -139,13 +139,21 @@
   const TABLE_FILTERS = [
     { id: "pgFilter", key: "pg", all: "Semua PG", field: (r) => r.pg },
     { id: "wilayahFilter", key: "wilayah", all: "Semua Wilayah", field: (r) => r.wilayah },
-    { id: "lokasiFilter", key: "lokasi", all: "Semua Lokasi", field: (r) => r.block },
+    { id: "lokasiFilter", key: "lokasi", all: "Semua Lokasi", field: (r) => r.block, text: true, list: "lokasiList" },
     { id: "weekFilter", key: "week", all: "Semua Week", field: (r) => r.wk,
       sort: (a, b) => (parseWeek(a)?.key ?? 0) - (parseWeek(b)?.key ?? 0) },
     { id: "standardFilter", key: "standar", all: "Semua", field: (r) => r.status_95 }
   ];
 
   const byYear = (r) => proppingState.year === "all" || String(r.tahun) === String(proppingState.year);
+
+  /* cocokkan satu baris dengan satu filter; filter "text" (Lokasi) = mengandung teks yang diketik */
+  const matchFilter = (f, r) => {
+    const want = proppingState[f.key];
+    if (want === "all") return true;
+    const v = trim(f.field(r));
+    return f.text ? v.toLowerCase().includes(want.toLowerCase()) : v === want;
+  };
 
   function updateTableFilters() {
     const st = proppingState;
@@ -154,18 +162,23 @@
       const values = [...new Set(rows.map((r) => trim(f.field(r))).filter(Boolean))]
         .sort(f.sort || ((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" })));
       const sel = $(f.id);
-      sel.innerHTML = `<option value="all">${f.all}</option>` +
-        values.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
-      if (!values.includes(st[f.key])) st[f.key] = "all";   // pilihan lama tidak cocok lagi -> kembali ke "Semua"
-      sel.value = st[f.key];
-      if (st[f.key] !== "all") rows = rows.filter((r) => trim(f.field(r)) === st[f.key]);
+      
+      if (f.text) {                                          // kotak ketik + daftar saran
+        $(f.list).innerHTML = values.map((v) => `<option value="${esc(v)}"></option>`).join("");
+        const shown = st[f.key] === "all" ? "" : st[f.key];
+        if (trim(sel.value) !== shown) sel.value = shown;      // jangan mengganggu teks yang sedang diketik
+      } else {
+        sel.innerHTML = `<option value="all">${f.all}</option>` +
+          values.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+        if (!values.includes(st[f.key])) st[f.key] = "all";   // pilihan lama tidak cocok lagi -> kembali ke "Semua"
+        sel.value = st[f.key];
+      }
+      if (st[f.key] !== "all") rows = rows.filter((r) => matchFilter(f, r));
     });
   }
 
   function filteredRows() {
-    const st = proppingState;
-    return st.rows.filter((r) => byYear(r) &&
-      TABLE_FILTERS.every((f) => st[f.key] === "all" || trim(f.field(r)) === st[f.key]));
+    return proppingState.rows.filter((r) => byYear(r) && TABLE_FILTERS.every((f) => matchFilter(f, r)));
   }
 
   function fillYearFilter() {
@@ -702,11 +715,18 @@
     });
 
     // Filter tabel (saling terhubung) -> hanya tabel
-    TABLE_FILTERS.forEach((f) => $(f.id).addEventListener("change", (e) => {
-      st[f.key] = e.target.value; st.page = 1;
-      updateTableFilters();
-      renderTable();
-    }));
+    TABLE_FILTERS.forEach((f) => {
+      const apply = (value) => { st[f.key] = value; st.page = 1; updateTableFilters(); renderTable(); };
+      let timer;
+      if (f.text) {                                            // Lokasi: bisa diketik
+        $(f.id).addEventListener("input", (e) => {
+          clearTimeout(timer);
+          timer = setTimeout(() => apply(e.target.value.trim() || "all"), 250);
+        });
+      } else {
+        $(f.id).addEventListener("change", (e) => apply(e.target.value));
+      }
+    });
     $("tableReset").addEventListener("click", () => {
       TABLE_FILTERS.forEach((f) => { st[f.key] = "all"; });
       st.page = 1;

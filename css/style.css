@@ -1,11 +1,4 @@
-/* ==========================================================================
-   QC BANANA - STYLE
-   1. Variabel  2. Dasar  3. Sidebar  4. Topbar & judul halaman  5. Tombol
-   6. Panel & kartu  7. Filter & tabel  8. Grafik  9. Dokumentasi foto
-   10. Modal & form  11. Responsif
-   ========================================================================== */
 
-/* 1. VARIABEL ------------------------------------------------------------- */
 :root {
   --g9: #123f2a;
   --g8: #185a39;
@@ -261,6 +254,16 @@ button, input, select, textarea { font: inherit; }
 
 /* Filter di dalam panel tabel: tidak menempel, tanpa bayangan */
 .filter-bar.table-filters { position: static; box-shadow: none; margin: 16px; }
+
+.filter-group input[type="search"] {
+  width: 100%;
+  border: 1px solid #ccd9d1;
+  border-radius: 99px;
+  padding: 10px 14px;
+  background: var(--white);
+  color: var(--text);
+  outline: none;
+}
 
 .table-panel {
   background: var(--white);

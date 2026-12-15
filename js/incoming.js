@@ -138,7 +138,7 @@
     function applyFilters(q) {
       if (st.year !== "all") q = q.eq("tahun", +st.year);
       if (st.pg !== "all") q = q.eq("pg", st.pg);
-      if (st.ph !== "all") q = q.eq("ph", st.ph);
+      if (st.ph !== "all") q = q.eq(cfg.phColumn || "ph", st.ph);
       if (st.week !== "all") q = q.eq("week", +st.week);
       if (st.q) q = q.ilike("lokasi", `%${st.q.replace(/[%,()]/g, "")}%`);
       return q;
@@ -193,6 +193,7 @@
     /* ---------- PILIHAN FILTER YANG SALING TERHUBUNG: Tahun + PG -> PH -> Lokasi -> Week ----------
        Daftar pilihan diambil dari fungsi database (cfg.optionsRpc) karena datanya ratusan ribu baris. */
     const hasOptions = () => !!(cfg.optionsRpc && $("phFilter"));
+    const phLabel = cfg.phLabel || "PH";
     let optSeq = 0;
     const sortVals = (a) => [...a].map(String).sort((x, y) => x.localeCompare(y, undefined, { numeric: true, sensitivity: "base" }));
 
@@ -218,7 +219,7 @@
         if (error) {
           console.warn("Pilihan filter tidak bisa dimuat:", error.message);
           setHint(tableMissing(error) || /function/i.test(error.message || "")
-            ? `Pilihan PH belum tersedia: jalankan file ${cfg.optionsSqlFile || "SQL filter"} di Supabase (SQL Editor).`
+            ? `Pilihan ${phLabel} belum tersedia: jalankan file ${cfg.optionsSqlFile || "SQL filter"} di Supabase (SQL Editor).`
             : "Pilihan filter tidak bisa dimuat: " + error.message);
           return;
         }
@@ -230,7 +231,7 @@
 
       // PH
       const phSel = $("phFilter");
-      phSel.innerHTML = '<option value="all">Semua PH</option>' +
+      phSel.innerHTML = `<option value="all">Semua ${phLabel}</option>` +
         sortVals(opt.ph || []).map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
       phSel.value = st.ph;
 

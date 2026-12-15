@@ -55,7 +55,7 @@
       <div>
         <span class="eyebrow">Data QC Plantation</span>
         <h2>🌿 Agronomi</h2>
-        <p>Monitoring parameter agronomi tanaman.</p>
+        <p>Data Pengamatan Agronomi.</p>
       </div>
       <div class="page-actions">
         <button id="agronomiUploadBtn" class="btn btn-light staff-only hidden">📤 Upload Excel</button>
@@ -89,7 +89,7 @@
         <div>
           <span class="eyebrow">Analisis Agronomi</span>
           <h2>📊 Analisis Quartal</h2>
-          <p>Perbandingan hasil agronomi PG1, PG2, PG3, dan PG4 berdasarkan Quartal. Tahun mengikuti filter di atas (Semua Tahun = tahun terbaru di data).</p>
+          <p>Perbandingan PG1, PG2, PG3, dan PG4 berdasarkan Quartal.</p>
         </div>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
           <div id="agronomiChartInfo" class="chart-filter-info">Tahun - • 2PSFC • PG1–PG4</div>
@@ -120,8 +120,8 @@
     <section class="table-panel">
       <div class="table-toolbar">
         <div>
-          <h3>Rekap Kebersihan, Jumlah Sucker & Calon Anakan per Lokasi</h3>
-          <div class="table-note">Lokasi yang diamati pada week terpilih, nilainya per umur tanaman (riwayat sampai week itu). Tahun dan PG di atas ikut berlaku.</div>
+          <h3>Analisis Rata-Rata Sucker per Lokasi sesuai Umur</h3>
+          <div class="table-note">Rata-Rata Kebersihan Sucker, Jumlah Sucker &amp; Calon Anakan.</div>
         </div>
         <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
           <div class="table-note"><b id="sucCount">0</b> lokasi</div>
@@ -159,7 +159,7 @@
       <div class="table-toolbar">
         <div>
           <h3>Data Agronomi</h3>
-          <div class="table-note">Tahun dan PG di atas ikut berlaku untuk tabel. Filter di bawah ini <b>hanya memengaruhi tabel</b>, tidak mengubah grafik.</div>
+          <div class="table-note">Gunakan fitur filter untuk mempermudah pencarian data.</div>
         </div>
         <div class="table-note"><b id="agronomiRecordCount">0</b> data tampil</div>
       </div>
@@ -176,7 +176,8 @@
         </div>
         <div class="filter-group">
           <label for="lokasiFilter">📍 LOKASI</label>
-          <select id="lokasiFilter"><option value="all">Semua Lokasi</option></select>
+          <input id="lokasiFilter" type="search" list="lokasiList" placeholder="Cari lokasi, mis. 017A" autocomplete="off">
+          <datalist id="lokasiList"></datalist>
         </div>
         <div class="filter-group">
           <label for="weekFilter">🗓️ WEEK</label>

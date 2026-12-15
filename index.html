@@ -52,7 +52,6 @@
     </header>
 
     <style>
-      /* ===== Pembuka Dashboard: hero, ringkasan tahun, menu ===== */
       .hero {
         margin-top: 24px; padding: 42px;
         border-radius: 24px; color: #fff;
@@ -119,7 +118,6 @@
       }
     </style>
 
-    <!-- HERO -->
     <section class="hero">
       <span class="hero-badge">Quality Control</span>
       <h2>Dashboard Quality Control Banana</h2>
@@ -130,12 +128,11 @@
       </div>
     </section>
 
-    <!-- RINGKASAN TAHUN (tahun terbaru diambil otomatis dari data) -->
     <section class="year-card">
       <div>
         <span class="eyebrow">Ringkasan Terbaru</span>
         <h3 id="heroYearTitle">Data Tahun …</h3>
-        <p>Dashboard selalu mengambil <b>tahun paling terbaru yang tersedia di data</b>, bukan tahun yang ditulis manual.</p>
+        <p>Dashboard selalu mengambil <b>tahun paling terbaru yang tersedia di data</b>.</p>
       </div>
       <div class="year-chip">📅 <span id="heroYearChip">…</span></div>
     </section>
@@ -147,19 +144,19 @@
           <span class="eyebrow">Monitoring Plantation</span>
           <h2>Menu Data QC Plantation</h2>
         </div>
-        <p>Pilih kategori pemeriksaan yang ingin dilihat.</p>
+        <p>Pilih halaman pengamatan plantation yang ingin dilihat.</p>
       </div>
       <div class="menu-grid">
         <a href="pages/agronomi.html" class="menu-card">
           <div class="menu-icon">🌿</div>
           <h3>Agronomi</h3>
-          <p>Monitoring parameter agronomi tanaman.</p>
+          <p>Data pengamatan agronomi.</p>
           <span class="menu-arrow">→</span>
         </a>
         <a href="pages/propping.html" class="menu-card">
           <div class="menu-icon">🎍</div>
           <h3>Propping</h3>
-          <p>Monitoring kegiatan dan hasil propping.</p>
+          <p>Data pengamatan propping.</p>
           <span class="menu-arrow">→</span>
         </a>
       </div>
@@ -172,19 +169,19 @@
           <span class="eyebrow">Monitoring Packing House</span>
           <h2>Menu Data QC PH</h2>
         </div>
-        <p>Data incoming dan hasil produksi packing house.</p>
+        <p>Pilih halaman pengamatan packing house yang ingin dilihat.</p>
       </div>
       <div class="menu-grid">
         <a href="pages/incoming.html" class="menu-card">
           <div class="menu-icon">📥</div>
           <h3>Incoming by Hand</h3>
-          <p>Pemeriksaan hand masuk dan sebaran defect.</p>
+          <p>Data pengamatan incoming by hand.</p>
           <span class="menu-arrow">→</span>
         </a>
         <a href="pages/produksi.html" class="menu-card">
           <div class="menu-icon">📦</div>
           <h3>Data Produksi</h3>
-          <p>Hasil produksi dan recovery per lokasi.</p>
+          <p>Data produksi harian banana</p>
           <span class="menu-arrow">→</span>
         </a>
       </div>
@@ -196,7 +193,7 @@
         <div>
           <span class="eyebrow">Analisis Agronomi</span>
           <h2>📊 Analisis Quartal</h2>
-          <p>Perbandingan hasil agronomi PG1, PG2, PG3, dan PG4 berdasarkan Quartal (tahun terbaru di data).</p>
+          <p>Perbandingan hasil agronomi PG1, PG2, PG3, dan PG4 berdasarkan Quartal.</p>
         </div>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
           <div id="dashQuartalInfo" class="chart-filter-info">Tahun - • 2PSFC • PG1–PG4</div>
@@ -216,7 +213,6 @@
 
     <!-- REKAP SUCKER PER LOKASI -->
     <style>
-      /* Tabel rekap Sucker dirapatkan supaya tidak perlu banyak scroll */
       .suc-table { min-width: 0; width: 100%; }
       .suc-table th, .suc-table td { padding: 5px 3px; font-size: 11px; text-align: center; line-height: 1.25; }
       .suc-table th:nth-child(-n+3), .suc-table td:nth-child(-n+3) { padding: 5px 7px; }
@@ -226,8 +222,8 @@
     <section class="table-panel">
       <div class="table-toolbar">
         <div>
-          <h3>Rekap Kebersihan, Jumlah Sucker &amp; Calon Anakan per Lokasi</h3>
-          <div class="table-note">Lokasi yang diamati pada week terpilih, nilainya per umur tanaman (riwayat sampai week itu).</div>
+          <h3>Analisis Rata-Rata Sucker per Lokasi sesuai Umur</h3>
+          <div class="table-note">Rata-Rata Kebersihan Sucker, Jumlah Sucker &amp; Calon Anakan.</div>
         </div>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
           <div class="table-note"><b id="dashSuckerCount">0</b> lokasi</div>
@@ -253,8 +249,8 @@
     <section class="panel">
       <div class="doc-head">
         <div>
-          <h3>📷 Dokumentasi Sucker</h3>
-          <p>Foto kegiatan QC Sucker.</p>
+          <h3>📷 Dokumentasi Agronomi</h3>
+          <p>Foto kegiatan QC Agronomi.</p>
         </div>
         <button id="dashSuckerDocUploadBtn" class="btn btn-primary staff-only hidden">📷 Upload Foto</button>
         <input id="dashSuckerDocInput" type="file" accept="image/*" multiple hidden>
