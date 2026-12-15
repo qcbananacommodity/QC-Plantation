@@ -76,7 +76,7 @@
       </div>
     </section>
 
-    <!-- FILTER (menempel saat di-scroll) -->
+    <!-- FILTER ATAS (menempel saat di-scroll): Tahun & PG -->
     <section class="filter-bar">
       <div class="filter-group">
         <label for="yearFilter">📅 TAHUN</label>
@@ -92,14 +92,6 @@
           <option value="PG4">PG4</option>
         </select>
       </div>
-      <div class="filter-group">
-        <label for="weekFilter">🗓 WEEK</label>
-        <select id="weekFilter"><option value="all">Semua Week</option></select>
-      </div>
-      <div class="filter-group">
-        <label for="lokasiSearch">🔎 LOKASI</label>
-        <input id="lokasiSearch" type="search" placeholder="Cari lokasi, mis. 017G" autocomplete="off">
-      </div>
       <button id="resetFilters" class="btn btn-reset">↻ Reset Filter</button>
     </section>
 
@@ -108,10 +100,30 @@
       <div class="table-toolbar">
         <div>
           <h3>Data Incoming by Hand</h3>
-          <div class="table-note">Filter di atas berlaku untuk tabel. Geser ke samping untuk melihat semua kolom defect.</div>
+          <div class="table-note">Tahun dan PG di atas ikut berlaku. Filter di bawah ini hanya memengaruhi tabel. Geser ke samping untuk melihat semua kolom defect.</div>
+          <div id="dataFilterHint" class="table-note hidden" style="color:#a43a43;margin-top:4px"></div>
         </div>
         <div class="table-note"><b id="dataRecordCount">0</b> data</div>
       </div>
+
+      <!-- FILTER TABEL (saling terhubung: PH -> Lokasi -> Week) -->
+      <section class="filter-bar table-filters">
+        <div class="filter-group">
+          <label for="phFilter">🏭 PH</label>
+          <select id="phFilter"><option value="all">Semua PH</option></select>
+        </div>
+        <div class="filter-group">
+          <label for="lokasiSearch">🔎 LOKASI</label>
+          <input id="lokasiSearch" type="search" list="lokasiList" placeholder="Cari lokasi, mis. 017G" autocomplete="off">
+          <datalist id="lokasiList"></datalist>
+        </div>
+        <div class="filter-group">
+          <label for="weekFilter">🗓 WEEK</label>
+          <select id="weekFilter"><option value="all">Semua Week</option></select>
+        </div>
+        <button id="tableReset" class="btn btn-reset">↻ Reset</button>
+      </section>
+
       <div class="table-wrap">
         <table class="data-table">
           <thead id="dataTableHead"></thead>

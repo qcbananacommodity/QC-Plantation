@@ -74,7 +74,7 @@
   const createDataPage = function (cfg) {
     const { table, columns } = cfg;
     const shown = columns.filter((c) => c.show !== false);
-    const st = { year: "all", pg: "all", week: "all", q: "", page: 1, pageSize: cfg.pageSize || 20, total: 0, seq: 0 };
+    const st = { year: "all", pg: "all", ph: "all", week: "all", q: "", page: 1, pageSize: cfg.pageSize || 20, total: 0, seq: 0 };
     let sb = null;
 
     const client = () => (typeof qcSupabase !== "undefined" && qcSupabase ? qcSupabase : null);
@@ -136,6 +136,7 @@
     function applyFilters(q) {
       if (st.year !== "all") q = q.eq("tahun", +st.year);
       if (st.pg !== "all") q = q.eq("pg", st.pg);
+      if (st.ph !== "all") q = q.eq(cfg.phColumn || "ph", st.ph);
       if (st.week !== "all") q = q.eq("week", +st.week);
       if (st.q) q = q.ilike("lokasi", `%${st.q.replace(/[%,()]/g, "")}%`);
       return q;
@@ -185,6 +186,63 @@
       let html = '<option value="all">Semua Week</option>';
       for (let w = 1; w <= 53; w++) html += `<option value="${w}">Week ${w}</option>`;
       $("weekFilter").innerHTML = html;
+    }
+
+    /* ---------- PILIHAN FILTER YANG SALING TERHUBUNG: Tahun + PG -> PH -> Lokasi -> Week ----------
+       Daftar pilihan diambil dari fungsi database (cfg.optionsRpc) karena datanya ratusan ribu baris. */
+    const hasOptions = () => !!(cfg.optionsRpc && $("phFilter"));
+    const phLabel = cfg.phLabel || "PH";
+    let optSeq = 0;
+    const sortVals = (a) => [...a].map(String).sort((x, y) => x.localeCompare(y, undefined, { numeric: true, sensitivity: "base" }));
+
+    function setHint(text) {
+      const el = $("dataFilterHint");
+      if (!el) return;
+      el.textContent = text || "";
+      el.classList.toggle("hidden", !text);
+    }
+
+    async function refreshOptions() {
+      if (!hasOptions()) return;
+      const my = ++optSeq;
+      let opt = null;
+      for (let i = 0; i < 2; i++) {                         // ulangi sekali bila PH yang dipilih sudah tidak cocok
+        const { data, error } = await sb.rpc(cfg.optionsRpc, {
+          p_year: st.year === "all" ? null : +st.year,
+          p_pg: st.pg === "all" ? null : st.pg,
+          p_ph: st.ph === "all" ? null : st.ph,
+          p_q: st.q || null
+        });
+        if (my !== optSeq) return;                          // ada permintaan yang lebih baru
+        if (error) {
+          console.warn("Pilihan filter tidak bisa dimuat:", error.message);
+          setHint(tableMissing(error) || /function/i.test(error.message || "")
+            ? `Pilihan ${phLabel} belum tersedia: jalankan file ${cfg.optionsSqlFile || "SQL filter"} di Supabase (SQL Editor).`
+            : "Pilihan filter tidak bisa dimuat: " + error.message);
+          return;
+        }
+        opt = data || {};
+        if (st.ph === "all" || (opt.ph || []).map(String).includes(st.ph)) break;
+        st.ph = "all";
+      }
+      setHint("");
+
+      // PH
+      const phSel = $("phFilter");
+      phSel.innerHTML = `<option value="all">Semua ${phLabel}</option>` +
+        sortVals(opt.ph || []).map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+      phSel.value = st.ph;
+
+      // Lokasi: saran ketik (datalist); pencarian tetap "mengandung" teks yang diketik
+      const dl = $("lokasiList");
+      if (dl) dl.innerHTML = sortVals(opt.lokasi || []).map((v) => `<option value="${esc(v)}"></option>`).join("");
+
+      // Week
+      const weeks = [...(opt.week || [])].map(Number).filter(Number.isFinite).sort((a, b) => a - b);
+      if (st.week !== "all" && !weeks.includes(+st.week)) st.week = "all";
+      $("weekFilter").innerHTML = '<option value="all">Semua Week</option>' +
+        weeks.map((w) => `<option value="${w}">Week ${w}</option>`).join("");
+      $("weekFilter").value = st.week;
     }
 
     /* ---------- UPLOAD EXCEL ---------- */
@@ -331,18 +389,30 @@
 
     /* ---------- PASANG ---------- */
     function bind() {
-      const reload = () => { st.page = 1; loadPage(); };
+      // setelah filter berubah: pilihan filter dihitung ulang dulu, baru data dimuat
+      const reload = async () => { st.page = 1; await refreshOptions(); loadPage(); };
+
+      // Filter atas: Tahun & PG
       $("yearFilter").addEventListener("change", (e) => { st.year = e.target.value; reload(); });
       $("pgFilter").addEventListener("change", (e) => { st.pg = e.target.value; reload(); });
-      $("weekFilter").addEventListener("change", (e) => { st.week = e.target.value; reload(); });
+      $("resetFilters").addEventListener("click", () => {
+        st.year = st.pg = "all";
+        $("yearFilter").value = $("pgFilter").value = "all";
+        reload();
+      });
+
+      // Filter tabel: PH -> Lokasi -> Week (hanya memengaruhi tabel; pilihannya mengikuti Tahun & PG di atas)
+      $("phFilter")?.addEventListener("change", (e) => { st.ph = e.target.value; reload(); });
       let timer = null;
       $("lokasiSearch").addEventListener("input", (e) => {
         clearTimeout(timer);
         timer = setTimeout(() => { st.q = e.target.value.trim(); reload(); }, 400);
       });
-      $("resetFilters").addEventListener("click", () => {
-        st.year = st.pg = st.week = "all"; st.q = "";
-        $("yearFilter").value = $("pgFilter").value = $("weekFilter").value = "all";
+      $("weekFilter").addEventListener("change", (e) => { st.week = e.target.value; st.page = 1; loadPage(); });
+      $("tableReset")?.addEventListener("click", () => {
+        st.ph = st.week = "all"; st.q = "";
+        if ($("phFilter")) $("phFilter").value = "all";
+        $("weekFilter").value = "all";
         $("lokasiSearch").value = "";
         reload();
       });
@@ -364,6 +434,7 @@
       bind();
       if (!sb) { renderBody([], "Supabase belum terhubung (cek js/app.js)."); return; }
       await loadYears();
+      await refreshOptions();
       await loadPage();
     });
   };
@@ -408,6 +479,10 @@
 
   createDataPage({
     table: "produksi_data",
+    optionsRpc: "produksi_options",                 // fungsi database untuk pilihan filter (lihat produksi-filter.sql)
+    optionsSqlFile: "produksi-filter.sql",
+    phColumn: "packing_house",                      // kolom Packing House di tabel
+    phLabel: "Packing House",
     columns: COLUMNS,
     pageSize: 20,
     insertChunk: 1000,
