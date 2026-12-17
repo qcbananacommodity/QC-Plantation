@@ -324,7 +324,7 @@
 
   /* ---------- REKAP SUCKER PER LOKASI (dari tabel agronomi_data) ---------- */
   const SUCKER_TABLE = "agronomi_data";
-  const SUC_RED_BELOW = 60, SUC_YELLOW_MAX = 90;   // merah < 60, kuning 60-90, hijau > 90
+  const SUC_GREEN = 80, SUC_YELLOW = 50;      // batas warna kebersihan (%)
   const sucState = { rows: [], week: null, pg: "all" };
   let quartalRows = [];
 
@@ -335,10 +335,9 @@
 
   function sucColor(v) {
     if (v == null) return "";
-    v = Math.round(v * 100) / 100;                                   // 59,996 dianggap 60
-    if (v < SUC_RED_BELOW) return "background:#e53935;color:#fff";        // 0 - 59,99  : merah
-    if (v <= SUC_YELLOW_MAX) return "background:#ffe14d;color:#3d3300";   // 60 - 90    : kuning
-    return "background:#2e9e5b;color:#fff";                               // di atas 90 : hijau
+    if (v >= SUC_GREEN) return "background:#2e9e5b;color:#fff";
+    if (v >= SUC_YELLOW) return "background:#ffe14d;color:#3d3300";
+    return "background:#e53935;color:#fff";
   }
 
   async function loadSucker(sb) {
@@ -455,14 +454,81 @@
      Sucker   : bucket agronomi-docs, folder sucker
      Propping : bucket propping-docs, folder propping (sama dengan halaman Propping, jadi fotonya sama) */
   let staffMode = false;
+  const docBoxes = [];
+
+  function createDocs({ prefix, bucket, folder, label }) {
+    const grid = $(prefix + "DocGrid"), btn = $(prefix + "DocUploadBtn"), input = $(prefix + "DocInput");
+    if (!grid || !btn || !input) return;
+
+    async function load() {
+      const sb = getClient();
+      if (!sb) return;
+      const { data, error } = await sb.storage.from(bucket).list(folder, {
+        limit: 100, sortBy: { column: "created_at", order: "desc" }
+      });
+      if (error) {
+        grid.innerHTML = `<div class="empty-box" style="grid-column:1/-1">Dokumentasi tidak bisa dimuat (${esc(error.message)}).</div>`;
+        return;
+      }
+      const files = (data || []).filter((f) => f.id && /\.(jpe?g|png|webp|gif)$/i.test(f.name));
+      if (!files.length) {
+        grid.innerHTML = '<div class="empty-box" style="grid-column:1/-1">Belum ada dokumentasi.</div>';
+        return;
+      }
+      grid.innerHTML = files.map((f) => {
+        const url = sb.storage.from(bucket).getPublicUrl(`${folder}/${f.name}`).data.publicUrl;
+        const date = f.created_at ? new Date(f.created_at).toLocaleDateString("id-ID") : "";
+        return `<div class="doc-card">
+          <img src="${esc(url)}" alt="Dokumentasi ${label}" loading="lazy" data-zoom="${esc(url)}">
+          <div class="doc-card-body">${date ? `<small>${date}</small>` : ""}
+            ${staffMode ? `<button class="icon-btn delete-btn" style="margin-top:6px" data-docdel="${esc(f.name)}">🗑 Hapus</button>` : ""}
+          </div></div>`;
+      }).join("");
+    }
+
+    async function upload(files) {
+      const sb = getClient(), old = btn.textContent;
+      btn.disabled = true;
+      try {
+        let i = 0;
+        for (const f of files) {
+          i++;
+          btn.textContent = `Upload ${i}/${files.length}...`;
+          const safe = f.name.replace(/[^\w.\-]/g, "_");
+          const { error } = await sb.storage.from(bucket)
+            .upload(`${folder}/${Date.now()}_${i}_${safe}`, f, { contentType: f.type });
+          if (error) throw error;
+        }
+        await load();
+      } catch (err) {
+        console.error(err);
+        alert("Upload foto gagal: " + (err.message || err));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = old;
+        input.value = "";
+      }
+    }
+
+    btn.addEventListener("click", () => input.click());
+    input.addEventListener("change", (e) => { if (e.target.files.length) upload([...e.target.files]); });
+    grid.addEventListener("click", async (e) => {
+      const img = e.target.closest("img[data-zoom]");
+      if (img) return window.open(img.dataset.zoom, "_blank");
+      const del = e.target.closest("button[data-docdel]");
+      if (!del || !confirm("Hapus foto ini?")) return;
+      const { error } = await getClient().storage.from(bucket).remove([`${folder}/${del.dataset.docdel}`]);
+      if (error) { alert("Gagal menghapus: " + error.message); return; }
+      load();
+    });
+    docBoxes.push({ load });
+    load();
+  }
 
   function initDocs() {
     staffMode = typeof isStaff !== "undefined" ? isStaff : false;
-    // Sucker memakai folder "agronomi" => fotonya SAMA dengan halaman Agronomi (folder lama "sucker" tetap ikut tampil)
-    createDocGallery({ gridId: "dashSuckerDocGrid", btnId: "dashSuckerDocUploadBtn", inputId: "dashSuckerDocInput",
-      bucket: "agronomi-docs", folder: "agronomi", legacyFolders: ["sucker"], label: "Sucker" });
-    createDocGallery({ gridId: "dashProppingDocGrid", btnId: "dashProppingDocUploadBtn", inputId: "dashProppingDocInput",
-      bucket: "propping-docs", folder: "propping", label: "Propping" });
+    createDocs({ prefix: "dashSucker", bucket: "agronomi-docs", folder: "sucker", label: "Sucker" });
+    createDocs({ prefix: "dashPropping", bucket: "propping-docs", folder: "propping", label: "Propping" });
   }
 
   /* tombol Login di hero ikut tombol login di topbar; disembunyikan saat petugas sudah login */
@@ -475,10 +541,11 @@
         ? "Anda dapat menambah, mengubah, menghapus, dan mengunggah data QC."
         : "Anda dapat melihat dashboard dan seluruh data QC.";
     }
+    docBoxes.forEach((d) => d.load());
   });
 
   /* ---------- RECOVERY A: Potensi & Actual Recovery A + tabel Mayor Defect (per PG, week terakhir) ---------- */
-  const RC_WEEKS = 6;
+  const RC_WEEKS = 10;
   // kelompok kolom tabel Mayor Defect: [label, kolom di incoming_data]
   const RC_GROUPS = [
     { name: "HANDLING", cls: "rc-g-handling", cols: [["NB", "mh_nb"], ["SR", "mh_sr"], ["SCRT.", "mh_scrt"], ["F. LTX", "mh_fltx"], ["TB", "mh_tb"], ["DFL", "mh_dfl"], ["KC", "mh_kc"], ["NI", "mh_ni"], ["FPS", "mh_fps"], ["Total", "mh_total"]] },
@@ -497,13 +564,102 @@
     if (grid) grid.innerHTML = `<div class="empty-box">${text}</div>`;
   }
 
+  /* baris data grafik (persen) untuk satu PG atau satu PH */
+  function rcRows(weeks, getInc, getAct) {
+    return weeks.map((w) => {
+      const r = getInc(w);
+      const good = r ? rcRatio(r.good, r.total) : null;
+      const handling = r ? rcRatio(r.mh_total, r.total) : null;
+      const a = getAct(w);
+      return {
+        good, handling,
+        plant: r ? rcRatio(r.mp_total, r.total) : null,
+        other: r ? rcRatio(r.mo_total, r.total) : null,
+        potensi: good == null ? null : good + (handling || 0),
+        actual: a == null || Number.isNaN(a) ? null : a
+      };
+    });
+  }
+
+  /* konfigurasi grafik Potensi & Actual Recovery A */
+  function rcConfig(labels, rows) {
+    const bar = (label, key, color) => ({ type: "bar", label, data: rows.map((r) => r[key]), backgroundColor: color, stack: "bars", order: 2 });
+    const line = (label, key, color) => ({
+      type: "line", label, data: rows.map((r) => r[key]), borderColor: color, backgroundColor: color,
+      borderWidth: 3, pointRadius: 2, tension: 0.3, spanGaps: false, stack: "garis-" + key, order: 1   // stack berbeda: garis tidak ditumpuk
+    });
+    return {
+      data: {
+        labels,
+        datasets: [
+          bar("Good Fruit Incoming", "good", "#00c000"),
+          bar("Defect Handling", "handling", "#ffff00"),
+          bar("Defect Plantation", "plant", "#ff0000"),
+          bar("Defect Others", "other", "#000000"),
+          line("Potensi Recovery A", "potensi", "#4472c4"),
+          line("Actual Recovery A", "actual", "#7030a0")
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        interaction: { mode: "index", intersect: false },      // arahkan ke satu week: semua angkanya tampil
+        plugins: {
+          legend: { position: "bottom", labels: { boxWidth: 14 } },
+          tooltip: {
+            itemSort: (a, b) => b.dataset.order - a.dataset.order || a.datasetIndex - b.datasetIndex,
+            filter: (c) => c.raw != null,
+            callbacks: {
+              title: (items) => "Week " + items[0].label,
+              label: (c) => `${c.dataset.label}: ${rcPct(c.raw)}`
+            }
+          }
+        },
+        scales: {
+          x: { stacked: true },
+          y: { stacked: true, min: 0, max: 100, ticks: { callback: (v) => v + "%" } }
+        }
+      }
+    };
+  }
+
+  /* isi tabel Mayor Defect (baris per week) */
+  function rcDefectBody(weeks, getInc) {
+    return weeks.map((w) => {
+      const r = getInc(w);
+      const cells = RC_GROUPS.map((g) => g.cols.map(([, k]) => {
+        const v = r ? rcRatio(r[k], r.total) : null;
+        const cls = [RC_TOTAL_KEYS.has(k) ? "rc-d-total" : "", v === 0 || (r && !r[k]) ? "rc-d-zero" : ""].join(" ").trim();
+        return `<td class="${cls}">${r ? rcPct(v ?? 0) : ""}</td>`;
+      }).join("")).join("");
+      return `<tr><td class="rc-d-week">${rcWeekLabel(w)}</td>${cells}</tr>`;
+    }).join("");
+  }
+
+  function rcInjectStyle() {
+    if ($("rcPhStyle")) return;
+    const st = document.createElement("style");
+    st.id = "rcPhStyle";
+    st.textContent = `
+      .rc-ph-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+      .rc-ph-head h3{margin:0}
+      .rc-ph-filter{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800;color:#52645a}
+      .rc-ph-filter select{border:1px solid #ccd9d1;border-radius:99px;padding:8px 12px;background:#fff;color:#183026;font-size:13px;min-width:120px}
+      .rc-ph-note{font-size:11px;color:#718078;margin:0 0 8px}
+    `;
+    document.head.appendChild(st);
+  }
+
   async function initRecovery() {
     const grid = $("dashRecoveryGrid");
     if (!grid) return;
     const sb = getClient();
     if (!sb) { rcMessage("Supabase belum terhubung."); return; }
 
-    const { data, error } = await sb.rpc("get_recovery_a", { jumlah_week: RC_WEEKS });
+    const [main, phRes] = await Promise.all([
+      sb.rpc("get_recovery_a", { jumlah_week: RC_WEEKS }),
+      sb.rpc("get_recovery_ph", { jumlah_week: RC_WEEKS })
+    ]);
+    const { data, error } = main;
     if (error) {
       console.error(error);
       const missing = error.code === "PGRST202" || error.code === "42883" || /function|schema cache/i.test(error.message || "");
@@ -519,86 +675,71 @@
     const act = new Map((data.produksi || []).map((r) => [`${r.pg}|${r.tahun}|${r.week}`, Number(r.actual)]));
     const labels = weeks.map(rcWeekLabel);
 
+    // Per PH (boleh gagal: dashboard tetap jalan tanpa blok PH)
+    let ph = null;
+    if (phRes.error) {
+      console.warn("Recovery A per PH belum tersedia (jalankan 06-recovery-ph.sql):", phRes.error.message);
+    } else if (phRes.data) {
+      ph = {
+        list: phRes.data.phs || [],
+        inc: new Map((phRes.data.incoming || []).map((r) => [`${r.ph}|${r.tahun}|${r.week}`, r])),
+        act: new Map((phRes.data.produksi || []).map((r) => [`${r.ph}|${r.tahun}|${r.week}`, Number(r.actual)]))
+      };
+    }
+    const phsOf = (pg) => ph
+      ? ph.list.filter((x) => x.pg === pg).map((x) => x.ph).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+      : [];
+    if (ph) rcInjectStyle();
+
     rcIds.forEach((id) => { if (charts[id]) { try { charts[id].destroy(); } catch (e) { /* abaikan */ } delete charts[id]; } });
     rcIds = [];
 
     const head1 = RC_GROUPS.map((g) => `<th colspan="${g.cols.length}" class="${g.cls}">${g.name}</th>`).join("");
     const head2 = RC_GROUPS.map((g) => g.cols.map(([l, k]) =>
       `<th class="${RC_TOTAL_KEYS.has(k) ? "rc-d-total" : ""}">${esc(l)}</th>`).join("")).join("");
+    const defectHead = `<thead><tr><th rowspan="2" class="rc-d-week">Week</th>${head1}</tr><tr>${head2}</tr></thead>`;
 
     grid.innerHTML = PG_LIST.map((pg) => {
-      const body = weeks.map((w) => {
-        const r = inc.get(`${pg}|${w.tahun}|${w.week}`);
-        const cells = RC_GROUPS.map((g) => g.cols.map(([, k]) => {
-          const v = r ? rcRatio(r[k], r.total) : null;
-          const cls = [RC_TOTAL_KEYS.has(k) ? "rc-d-total" : "", v === 0 || (r && !r[k]) ? "rc-d-zero" : ""].join(" ").trim();
-          return `<td class="${cls}">${r ? rcPct(v ?? 0) : ""}</td>`;
-        }).join("")).join("");
-        return `<tr><td class="rc-d-week">${rcWeekLabel(w)}</td>${cells}</tr>`;
-      }).join("");
+      const body = rcDefectBody(weeks, (w) => inc.get(`${pg}|${w.tahun}|${w.week}`));
+      const phs = phsOf(pg);
+      const phRow = !phs.length ? "" : `<div class="rc-row">
+        <div class="chart-card">
+          <div class="rc-ph-head"><h3>Potensi &amp; Actual Recovery A per PH - ${pg}</h3>
+            <label class="rc-ph-filter">🏭 PH <select id="dashRecoveryPhSel${pg}">${phs.map((x) => `<option value="${esc(x)}">PH ${esc(x)}</option>`).join("")}</select></label></div>
+          <p class="rc-ph-note">Dihitung menurut PH penerima buah, walaupun buahnya berasal dari PG lain.</p>
+          <div class="chart-box" style="height:320px"><canvas id="dashRecoveryPh${pg}"></canvas></div></div>
+        <div class="chart-card"><h3>Persentase Mayor Defect - <span id="dashRecoveryPhTitle${pg}"></span></h3>
+          <div class="rc-defect-wrap"><table class="rc-defect-table">${defectHead}<tbody id="dashRecoveryPhBody${pg}"></tbody></table></div></div>
+      </div>`;
       return `<div class="rc-row">
         <div class="chart-card"><h3>Progress Potensi &amp; Actual Recovery A - ${pg}</h3>
           <div class="chart-box" style="height:320px"><canvas id="dashRecovery${pg}"></canvas></div></div>
         <div class="chart-card"><h3>Persentase Mayor Defect - ${pg}</h3>
-          <div class="rc-defect-wrap"><table class="rc-defect-table">
-            <thead><tr><th rowspan="2" class="rc-d-week">Week</th>${head1}</tr><tr>${head2}</tr></thead>
-            <tbody>${body}</tbody></table></div></div>
-      </div>`;
+          <div class="rc-defect-wrap"><table class="rc-defect-table">${defectHead}<tbody>${body}</tbody></table></div></div>
+      </div>${phRow}`;
     }).join("");
 
     PG_LIST.forEach((pg) => {
-      const rows = weeks.map((w) => {
-        const r = inc.get(`${pg}|${w.tahun}|${w.week}`);
-        const good = r ? rcRatio(r.good, r.total) : null;
-        const handling = r ? rcRatio(r.mh_total, r.total) : null;
-        const a = act.get(`${pg}|${w.tahun}|${w.week}`);
-        return {
-          good, handling,
-          plant: r ? rcRatio(r.mp_total, r.total) : null,
-          other: r ? rcRatio(r.mo_total, r.total) : null,
-          potensi: good == null ? null : good + (handling || 0),
-          actual: a == null || Number.isNaN(a) ? null : a
-        };
-      });
-      const bar = (label, key, color) => ({ type: "bar", label, data: rows.map((r) => r[key]), backgroundColor: color, stack: "bars", order: 2 });
-      const line = (label, key, color) => ({
-        type: "line", label, data: rows.map((r) => r[key]), borderColor: color, backgroundColor: color,
-        borderWidth: 3, pointRadius: 2, tension: 0.3, spanGaps: false, stack: "garis-" + key, order: 1   // stack berbeda: garis tidak ditumpuk
-      });
+      const rows = rcRows(weeks, (w) => inc.get(`${pg}|${w.tahun}|${w.week}`), (w) => act.get(`${pg}|${w.tahun}|${w.week}`));
       const id = "dashRecovery" + pg;
       rcIds.push(id);
-      drawChart(id, {
-        data: {
-          labels,
-          datasets: [
-            bar("Good Fruit Incoming", "good", "#00c000"),
-            bar("Defect Handling", "handling", "#ffff00"),
-            bar("Defect Plantation", "plant", "#ff0000"),
-            bar("Defect Others", "other", "#000000"),
-            line("Potensi Recovery A", "potensi", "#4472c4"),
-            line("Actual Recovery A", "actual", "#7030a0")
-          ]
-        },
-        options: {
-          responsive: true, maintainAspectRatio: false,
-          interaction: { mode: "index", intersect: false },      // arahkan ke satu week: semua angkanya tampil
-          plugins: {
-            legend: { position: "bottom", labels: { boxWidth: 14 } },
-            tooltip: {
-              itemSort: (a, b) => b.dataset.order - a.dataset.order || a.datasetIndex - b.datasetIndex,
-              filter: (c) => c.raw != null,
-              callbacks: {
-                title: (items) => "Week " + items[0].label,
-                label: (c) => `${c.dataset.label}: ${rcPct(c.raw)}`
-              }
-            }
-          },
-          scales: {
-            x: { stacked: true },
-            y: { stacked: true, min: 0, max: 100, ticks: { callback: (v) => v + "%" } }
-          }
-        }
-      });
+      drawChart(id, rcConfig(labels, rows));
+
+      // blok per PH + filternya
+      const sel = $("dashRecoveryPhSel" + pg);
+      if (!sel || !ph) return;
+      const phId = "dashRecoveryPh" + pg;
+      rcIds.push(phId);
+      const draw = () => {
+        const code = sel.value;
+        const phRows = rcRows(weeks, (w) => ph.inc.get(`${code}|${w.tahun}|${w.week}`), (w) => ph.act.get(`${code}|${w.tahun}|${w.week}`));
+        if (charts[phId]) { try { charts[phId].destroy(); } catch (e) { /* abaikan */ } delete charts[phId]; }
+        drawChart(phId, rcConfig(labels, phRows));
+        $("dashRecoveryPhTitle" + pg).textContent = "PH " + code;
+        $("dashRecoveryPhBody" + pg).innerHTML = rcDefectBody(weeks, (w) => ph.inc.get(`${code}|${w.tahun}|${w.week}`));
+      };
+      sel.addEventListener("change", draw);
+      draw();
     });
   }
 
