@@ -206,6 +206,47 @@
         </div>
         <div class="table-note"><b id="proppingRecordCount">0</b> data tampil</div>
       </div>
+
+      <!-- FILTER TAMBAHAN TABEL PROPPING -->
+      <div class="filter-bar">
+        <div class="filter-group">
+          <label for="wilayahFilter">📍 WILAYAH</label>
+          <select id="wilayahFilter">
+            <option value="all">Semua Wilayah</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label for="lokasiFilter">🔎 LOKASI</label>
+          <input
+            id="lokasiFilter"
+            type="search"
+            placeholder="Cari lokasi, mis. 017G"
+            autocomplete="off"
+            list="lokasiList"
+          >
+          <datalist id="lokasiList"></datalist>
+        </div>
+
+        <div class="filter-group">
+          <label for="weekFilter">📅 WEEK</label>
+          <select id="weekFilter">
+            <option value="all">Semua Week</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label for="standardFilter">📊 STANDAR 95%</label>
+          <select id="standardFilter">
+            <option value="all">Semua</option>
+          </select>
+        </div>
+
+        <button id="tableReset" class="btn btn-reset" type="button">
+          ↻ Reset Filter Tabel
+        </button>
+      </div>
+
       <div class="table-wrap">
         <table class="data-table">
           <thead><tr id="proppingTableHead"></tr></thead>
