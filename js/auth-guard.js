@@ -15,21 +15,7 @@
   setTimeout(() => { if (document.documentElement.style.visibility === "hidden") toLanding(); }, 8000);
 
 
-  // Menu "Calibration Hand Atas" disisipkan otomatis di sidebar semua halaman (sebelum Incoming by Hand)
-  function addCalibrationLink() {
-    const nav = document.querySelector(".sidebar-nav");
-    if (!nav || nav.querySelector('a[href$="calibration.html"]')) return;
-    const incoming = nav.querySelector('a[href$="incoming.html"]');
-    if (!incoming) return;
-    const a = document.createElement("a");
-    a.href = (location.pathname.includes("/pages/") ? "" : "pages/") + "calibration.html";
-    a.className = "nav-link";
-    a.innerHTML = "📏 <span>Calibration Hand Atas</span>";
-    incoming.parentNode.insertBefore(a, incoming);
-  }
-
   document.addEventListener("DOMContentLoaded", async () => {
-    addCalibrationLink();
     // pengunjung juga perlu tombol Keluar (app.js hanya menampilkannya untuk petugas)
     document.addEventListener("auth-changed", () => {
       [document.getElementById("logoutBtn"), document.getElementById("sidebarLogoutBtn")]
