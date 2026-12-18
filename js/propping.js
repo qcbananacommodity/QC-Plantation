@@ -312,7 +312,7 @@
         responsive: true, maintainAspectRatio: false,
         interaction: { mode: "index", intersect: false },
         scales: {
-          y: { min: 0, max: 120, ticks: { stepSize: 20, callback: (v) => v + "%" } },
+          y: { min: 40, max: 100, ticks: { stepSize: 20, callback: (v) => v + "%" } },
           x: { grid: { display: false } }
         },
         plugins: {

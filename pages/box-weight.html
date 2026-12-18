@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Box Weight - QC Banana</title>
+  <link rel="icon" href="../images/logoGGF.webp">
+  <link rel="stylesheet" href="../css/style.css">
+  <script src="../js/auth-guard.js"></script>
+  <style>
+    .data-table td { text-align: center; }
+  </style>
+</head>
+<body>
+  <div id="sidebarOverlay" class="sidebar-overlay"></div>
+
+  <aside id="sidebar" class="sidebar">
+    <div class="brand">
+      <img src="../images/logoGGF.webp" alt="Logo">
+      <div>
+        <strong>QC Banana Reformasi</strong>
+        <span>Quality Control</span>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <a href="../dashboard.html" class="nav-link">🏠 <span>Dashboard</span></a>
+
+      <div class="nav-section-title">📊 Data QC Plantation</div>
+      <a href="agronomi.html" class="nav-link">🌿 <span>Agronomi</span></a>
+      <a href="propping.html" class="nav-link">🎍 <span>Propping</span></a>
+
+      <div class="nav-section-title">🏭 Data QC PH</div>
+      <a href="calibration.html" class="nav-link">📏 <span>Calibration Hand Atas</span></a>
+      <a href="incoming.html" class="nav-link">📥 <span>Incoming by Hand</span></a>
+      <a href="produksi.html" class="nav-link">📦 <span>Data Produksi</span></a>
+      <a href="box-weight.html" class="nav-link active">⚖️ <span>Box Weight</span></a>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <div id="sidebarUserStatus" class="user-status"><span>👤</span><span>Pengunjung</span></div>
+      <button id="sidebarLoginBtn" class="btn btn-primary btn-full">🔐 Login Petugas</button>
+      <button id="sidebarLogoutBtn" class="btn btn-danger btn-full hidden">↪ Logout</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <button id="menuToggle" class="menu-toggle" aria-label="Buka menu">☰</button>
+      <div class="topbar-title">
+        <span class="eyebrow">Quality Control</span>
+        <h1>QC Banana Reformasi</h1>
+      </div>
+      <div class="topbar-actions">
+        <div id="topUserStatus" class="status-pill">👤 Pengunjung</div>
+        <button id="loginBtn" class="btn btn-primary">🔐 Login Petugas</button>
+        <button id="logoutBtn" class="btn btn-danger hidden">↪ Logout</button>
+      </div>
+    </header>
+
+    <section class="page-header">
+      <div>
+        <span class="eyebrow">Data QC PH</span>
+        <h2>⚖️ Box Weight</h2>
+        <p>Pengecekan berat box (Gross) pada local loading per PH, PG, dan produk.</p>
+      </div>
+      <div class="page-actions">
+        <button id="uploadBtn" class="btn btn-light staff-only hidden">📤 Upload Excel</button>
+        <input id="excelInput" type="file" accept=".xlsx,.xls" hidden>
+      </div>
+    </section>
+
+    <!-- FILTER (menempel saat di-scroll) -->
+    <section class="filter-bar">
+      <div class="filter-group">
+        <label for="yearFilter">📅 TAHUN</label>
+        <select id="yearFilter"><option value="all">Semua Tahun</option></select>
+      </div>
+      <div class="filter-group">
+        <label for="pgFilter">📍 PG</label>
+        <select id="pgFilter">
+          <option value="all">Semua PG</option>
+          <option value="PG1">PG1</option>
+          <option value="PG2">PG2</option>
+          <option value="PG3">PG3</option>
+          <option value="PG4">PG4</option>
+        </select>
+      </div>
+      <button id="resetFilters" class="btn btn-reset">↻ Reset Filter</button>
+    </section>
+
+    <!-- PROGRESS PER MINGGU: grafik komposisi (kiri) + tabel persentase per PG (kanan) -->
+    <section id="bwProgress" class="panel">
+      <div class="panel-header">
+        <div>
+          <span class="eyebrow">Analisis Box Weight</span>
+          <h2>Progress per Minggu</h2>
+          <p id="bwProgressNote">Komposisi berat box per minggu (Under, Good, Over). Tahun mengikuti filter di atas.</p>
+        </div>
+        <label class="cal-ph-filter">📦 Produk <select id="bwProduk"></select></label>
+      </div>
+      <div id="bwMsg" class="empty-box hidden">Memuat...</div>
+      <div id="bwBody" class="cal-row">
+        <div class="chart-card">
+          <div class="bw-head">
+            <h3 id="bwChartTitle">Semua PG</h3>
+            <div id="bwPgPills" class="bw-pills">
+              <button type="button" class="bw-pill active" data-pg="all">Semua PG</button>
+              <button type="button" class="bw-pill" data-pg="PG1">PG1</button>
+              <button type="button" class="bw-pill" data-pg="PG2">PG2</button>
+              <button type="button" class="bw-pill" data-pg="PG3">PG3</button>
+              <button type="button" class="bw-pill" data-pg="PG4">PG4</button>
+            </div>
+          </div>
+          <div class="bw-chart-box"><canvas id="bwChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="bw-head">
+            <h3>Persentase PG per minggu</h3>
+            <div id="bwMetricPills" class="bw-pills">
+              <button type="button" class="bw-pill active" data-m="under">Under Weight %</button>
+              <button type="button" class="bw-pill" data-m="over">Over Weight %</button>
+              <button type="button" class="bw-pill" data-m="good">Good Weight %</button>
+            </div>
+          </div>
+          <p class="table-note" style="margin-bottom:8px">Semakin pekat warna, semakin tinggi persentase. Klik baris PG untuk mengganti grafik.</p>
+          <div id="bwTable" class="bw-table-wrap"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TABEL DATA -->
+    <section class="table-panel">
+      <div class="table-toolbar">
+        <div>
+          <h3>Data Box Weight</h3>
+          <div class="table-note">Tahun dan PG di atas ikut berlaku. Gross dan Netto dalam kg.</div>
+        </div>
+        <div class="table-note"><b id="dataRecordCount">0</b> data</div>
+      </div>
+
+      <section class="filter-bar table-filters">
+        <div class="filter-group">
+          <label for="phFilter">🏭 PH</label>
+          <select id="phFilter"><option value="all">Semua PH</option></select>
+        </div>
+        <div class="filter-group">
+          <label for="produkFilter">📦 PRODUK</label>
+          <select id="produkFilter"><option value="all">Semua Produk</option></select>
+        </div>
+        <div class="filter-group">
+          <label for="weekFilter">🗓 WEEK</label>
+          <select id="weekFilter"><option value="all">Semua Week</option></select>
+        </div>
+      </section>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead id="dataTableHead"></thead>
+          <tbody id="dataTableBody">
+            <tr><td class="table-empty">Memuat data...</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div id="dataPagination" class="pagination"></div>
+    </section>
+
+    <footer class="footer">QC Banana • Box Weight</footer>
+  </main>
+
+  <div id="loginModal" class="modal hidden">
+    <div class="modal-backdrop" data-close-login></div>
+    <div class="modal-dialog">
+      <button class="modal-close" data-close-login aria-label="Tutup">×</button>
+      <div class="modal-icon">🔐</div>
+      <h2>Login Petugas</h2>
+      <p>Masuk untuk mendapatkan akses upload data.</p>
+      <form id="loginForm">
+        <label for="loginEmail">Email</label>
+        <input id="loginEmail" type="email" autocomplete="username" required>
+        <label for="loginPassword">Password</label>
+        <input id="loginPassword" type="password" autocomplete="current-password" required>
+        <div id="loginError" class="form-error hidden"></div>
+        <div style="height:14px"></div>
+        <button class="btn btn-primary btn-full">Login</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Pustaka -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Kode -->
+  <script src="../js/app.js"></script>
+  <script src="../js/box-weight.js"></script>
+</body>
+</html>
