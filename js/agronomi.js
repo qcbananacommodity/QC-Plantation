@@ -631,9 +631,9 @@
     const lk = (r) => trim(r.lokasi).toUpperCase();
     const base = agronomiState.rows.filter((r) => r.umur != null && r.lokasi &&
       (fYear === "all" || String(r.tahun) === String(fYear)));
-    // PG tiap lokasi = PG pada baris terbaru lokasi itu (supaya PG yang tidak konsisten antar-week tidak memecah riwayat)
+    // PG tiap lokasi = PG pada baris PERTAMA lokasi itu (seperti XLOOKUP di Excel), supaya PG yang tidak konsisten antar-week tidak memecah riwayat
     const pgOf = new Map();
-    [...base].sort((a, b) => weekKey(a.week) - weekKey(b.week)).forEach((r) => { if (r.pg) pgOf.set(lk(r), r.pg); });
+    [...base].sort((a, b) => weekKey(a.week) - weekKey(b.week)).forEach((r) => { if (r.pg && !pgOf.has(lk(r))) pgOf.set(lk(r), r.pg); });
     // daftar week (terbaru di atas)
     const weeks = [...new Set(base.map((r) => r.week).filter(Boolean))].sort((a, b) => weekKey(b) - weekKey(a));
     if (sucState.week !== "all" && !weeks.includes(sucState.week)) sucState.week = weeks[0] || null;
