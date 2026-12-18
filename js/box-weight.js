@@ -161,12 +161,15 @@
 
 
   /* Kategori berat: ambil dari kolom Under/Good/Over Weight di Excel (angka 1).
-     Bila ketiganya kosong (celah rumus Excel, mis. 14,81-14,85), pakai batas per produk. */
+     Bila ketiganya kosong (celah rumus Excel, mis. 14,81-14,85) -> "none": tetap dihitung di
+     jumlah sampel (penyebut) tapi tidak masuk Under/Good/Over, persis seperti Excel.
+     Batas per produk (LIMITS) hanya dipakai bila file tidak punya kolom Under/Good/Over sama sekali. */
   const LIMITS = { "C3A 13KG": [14.5, 14.8], "C3A 5KG": [5.9, 6.2] };     // [batas bawah Good, batas atas Good]
   function kategoriOf(row, idx, rec) {
     if (idx.under !== undefined && toNum(row[idx.under]) === 1) return "under";
     if (idx.good !== undefined && toNum(row[idx.good]) === 1) return "good";
     if (idx.over !== undefined && toNum(row[idx.over]) === 1) return "over";
+    if (idx.under !== undefined || idx.good !== undefined || idx.over !== undefined) return "none";
     const lim = LIMITS[rec.produk];
     if (!lim) return null;
     return rec.gross < lim[0] ? "under" : rec.gross <= lim[1] ? "good" : "over";
@@ -305,6 +308,9 @@
       .bw-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
       .bw-head h3{margin:0}
       .bw-pills{display:flex;gap:6px;flex-wrap:wrap}
+      .bw-filters{display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:100%}
+      .bw-filters .bw-pills{justify-content:flex-end}
+      @media (max-width:700px){.bw-filters{align-items:flex-start;width:100%}.bw-filters .bw-pills{justify-content:flex-start}}
       .bw-pill{border:1px solid #ccd9d1;background:#fff;color:#183026;border-radius:99px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer}
       .bw-pill.active{background:#1f4e79;border-color:#1f4e79;color:#fff}
       .bw-chart-box{position:relative;height:380px}
@@ -327,16 +333,16 @@
       const k = `${r.tahun}|${r.week}`;
       [r.pg, "all"].forEach((g) => {
         if (!m[g]) return;
-        const c = (m[g][k] ||= { under: 0, good: 0, over: 0 });
-        c.under += +r.under; c.good += +r.good; c.over += +r.over;
+        const c = (m[g][k] ||= { under: 0, good: 0, over: 0, lain: 0 });
+        c.under += +r.under; c.good += +r.good; c.over += +r.over; c.lain += +(r.lain || 0);
       });
     });
     return m;
   }
-  const totalOf = (c) => (c ? c.under + c.good + c.over : 0);
+  const totalOf = (c) => (c ? c.under + c.good + c.over + (c.lain || 0) : 0);   // lain = box di celah rumus Excel
 
-  function drawChart(weeks, cells) {
-    const canvas = $("bwChart");
+  function drawChart(weeks, cells, canvasId = "bwChart") {
+    const canvas = $(canvasId);
     if (!canvas || typeof Chart === "undefined") return;
     const old = Chart.getChart(canvas);
     if (old) old.destroy();
@@ -448,6 +454,92 @@
     $("bwProduk").value = prog.produk;
     prog.data = data;
     renderProgress();
+    loadPh();
+  }
+
+
+  /* ---------- PROGRESS PER PH (grafik + tabel) ---------- */
+  const phProg = { pg: "all", ph: "all", metric: "under", data: null, seq: 0 };
+  const phName = (k) => (k === "all" ? "Semua PH" : "PH " + k);
+
+  /* {pg|"all": {ph|"all": {week-key: {under,good,over}}}} */
+  function phWeeklyMap() {
+    const m = { all: {} };
+    (phProg.data.rows || []).forEach((r) => {
+      const k = `${r.tahun}|${r.week}`, ph = String(r.ph);
+      [r.pg, "all"].forEach((g) => {
+        const byPh = (m[g] ||= {});
+        [ph, "all"].forEach((p) => {
+          const c = ((byPh[p] ||= {})[k] ||= { under: 0, good: 0, over: 0, lain: 0 });
+          c.under += +r.under; c.good += +r.good; c.over += +r.over; c.lain += +(r.lain || 0);
+        });
+      });
+    });
+    return m;
+  }
+  const phCell = (map, pg, ph, key) => (((map[pg] || {})[ph] || {})[key]);
+  const phListOf = (map, pg) => sortVals(Object.keys(map[pg] || {}).filter((k) => k !== "all"));
+
+  function drawPhTable(weeks, map, list) {
+    const m = phProg.metric, pg = phProg.pg, rowsKeys = ["all", ...list];
+    const vals = [];
+    rowsKeys.forEach((p) => weeks.forEach((w) => { const c = phCell(map, pg, p, `${w.tahun}|${w.week}`); if (totalOf(c)) vals.push((c[m] / totalOf(c)) * 100); }));
+    const max = Math.max(1, ...vals);
+    const rgb = { under: "245,158,11", over: "220,53,40", good: "46,139,87" }[m];
+    const rows = rowsKeys.map((p) => {
+      const tds = weeks.map((w) => {
+        const c = phCell(map, pg, p, `${w.tahun}|${w.week}`);
+        if (!totalOf(c)) return '<td class="none">–</td>';
+        const v = (c[m] / totalOf(c)) * 100;
+        return `<td style="background:rgba(${rgb},${(0.08 + 0.62 * (v / max)).toFixed(2)})">${pctText(v)}</td>`;
+      }).join("");
+      return `<tr data-ph="${esc(p)}" class="${phProg.ph === p ? "sel" : ""}"><th>${esc(phName(p))}</th>${tds}</tr>`;
+    }).join("");
+    $("bwPhTable").innerHTML = `<table class="bw-table"><thead><tr><th>PH</th>${weeks.map((w) => `<th>${weekLabel(w)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>`;
+  }
+
+  function showPhMsg(html) { const m = $("bwPhMsg"); m.innerHTML = html; m.classList.remove("hidden"); }
+
+  function renderPh() {
+    if (!phProg.data) return;
+    const weeks = phProg.data.weeks || [];
+    const map = phWeeklyMap();
+    const list = phListOf(map, phProg.pg);
+    if (phProg.ph !== "all" && !list.includes(phProg.ph)) phProg.ph = "all";
+
+    $("bwPhPgPills").querySelectorAll("[data-pg]").forEach((b) => b.classList.toggle("active", b.dataset.pg === phProg.pg));
+    $("bwPhMetricPills").querySelectorAll("[data-m]").forEach((b) => b.classList.toggle("active", b.dataset.m === phProg.metric));
+    $("bwPhPills").innerHTML = ["all", ...list].map((p) =>
+      `<button type="button" class="bw-pill${phProg.ph === p ? " active" : ""}" data-ph="${esc(p)}">${esc(phName(p))}</button>`).join("");
+    $("bwPhChartTitle").textContent = `${pgName(phProg.pg)} · ${phName(phProg.ph)} · ${prog.produk || "semua produk"}`;
+
+    if (!weeks.length || !list.length) {
+      $("bwPhBody").classList.add("hidden");
+      showPhMsg("Belum ada data PH untuk " + esc(pgName(phProg.pg)) + ".");
+      return;
+    }
+    $("bwPhMsg").classList.add("hidden"); $("bwPhBody").classList.remove("hidden");
+    const cells = weeks.map((w) => phCell(map, phProg.pg, phProg.ph, `${w.tahun}|${w.week}`));
+    drawChart(weeks, cells, "bwPhChart");
+    drawPhTable(weeks, map, list);
+  }
+
+  async function loadPh() {
+    const sb = client(), my = ++phProg.seq;
+    const { data, error } = await sb.rpc("box_weight_weekly_ph", {
+      p_year: state.year === "all" ? null : +state.year, p_produk: prog.produk || null, jumlah_week: 8
+    });
+    if (my !== phProg.seq) return;
+    if (error) {
+      console.error(error);
+      $("bwPhBody").classList.add("hidden");
+      showPhMsg(/function|schema cache/i.test(error.message || "")
+        ? "Fungsi <b>box_weight_weekly_ph</b> belum ada. Jalankan <b>09-box-weight.sql</b> di SQL Editor."
+        : "Data tidak bisa dimuat: " + esc(error.message));
+      return;
+    }
+    phProg.data = data;
+    renderPh();
   }
 
   /* ---------- PASANG ---------- */
@@ -464,6 +556,10 @@
     $("bwPgPills").addEventListener("click", (e) => { const b = e.target.closest("[data-pg]"); if (b) { prog.pg = b.dataset.pg; renderProgress(); } });
     $("bwMetricPills").addEventListener("click", (e) => { const b = e.target.closest("[data-m]"); if (b) { prog.metric = b.dataset.m; renderProgress(); } });
     $("bwTable").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-pg]"); if (tr) { prog.pg = tr.dataset.pg; renderProgress(); } });
+    $("bwPhPgPills").addEventListener("click", (e) => { const b = e.target.closest("[data-pg]"); if (b) { phProg.pg = b.dataset.pg; phProg.ph = "all"; renderPh(); } });
+    $("bwPhPills").addEventListener("click", (e) => { const b = e.target.closest("[data-ph]"); if (b) { phProg.ph = b.dataset.ph; renderPh(); } });
+    $("bwPhMetricPills").addEventListener("click", (e) => { const b = e.target.closest("[data-m]"); if (b) { phProg.metric = b.dataset.m; renderPh(); } });
+    $("bwPhTable").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-ph]"); if (tr) { phProg.ph = tr.dataset.ph; renderPh(); } });
     $("pgFilter").addEventListener("change", (e) => { state.pg = e.target.value; reload(); });
     $("phFilter").addEventListener("change", (e) => { state.ph = e.target.value; reload(); });
     $("produkFilter").addEventListener("change", (e) => { state.produk = e.target.value; reload(); });

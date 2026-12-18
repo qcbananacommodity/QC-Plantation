@@ -129,12 +129,54 @@
       </div>
     </section>
 
+    <!-- PROGRESS PER PH: grafik komposisi (kiri) + tabel persentase per PH (kanan) -->
+    <section id="bwPH" class="panel">
+      <div class="panel-header">
+        <div>
+          <span class="eyebrow">Analisis Box Weight</span>
+          <h2>Progress per PH</h2>
+          <p id="bwPhNote">Komposisi berat box per minggu untuk setiap PH. Tahun dan produk mengikuti pilihan di atas.</p>
+        </div>
+        <div class="bw-filters">
+          <div id="bwPhPgPills" class="bw-pills">
+            <button type="button" class="bw-pill active" data-pg="all">Semua PG</button>
+            <button type="button" class="bw-pill" data-pg="PG1">PG1</button>
+            <button type="button" class="bw-pill" data-pg="PG2">PG2</button>
+            <button type="button" class="bw-pill" data-pg="PG3">PG3</button>
+            <button type="button" class="bw-pill" data-pg="PG4">PG4</button>
+          </div>
+          <div id="bwPhPills" class="bw-pills"></div>
+        </div>
+      </div>
+      <div id="bwPhMsg" class="empty-box hidden">Memuat...</div>
+      <div id="bwPhBody" class="cal-row">
+        <div class="chart-card">
+          <div class="bw-head">
+            <h3 id="bwPhChartTitle">Semua PG · Semua PH</h3>
+          </div>
+          <div class="bw-chart-box"><canvas id="bwPhChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="bw-head">
+            <h3>Persentase PH per minggu</h3>
+            <div id="bwPhMetricPills" class="bw-pills">
+              <button type="button" class="bw-pill active" data-m="under">Under Weight %</button>
+              <button type="button" class="bw-pill" data-m="over">Over Weight %</button>
+              <button type="button" class="bw-pill" data-m="good">Good Weight %</button>
+            </div>
+          </div>
+          <p class="table-note" style="margin-bottom:8px">Semakin pekat warna, semakin tinggi persentase. Klik baris PH untuk mengganti grafik.</p>
+          <div id="bwPhTable" class="bw-table-wrap"></div>
+        </div>
+      </div>
+    </section>
+
     <!-- TABEL DATA -->
     <section class="table-panel">
       <div class="table-toolbar">
         <div>
           <h3>Data Box Weight</h3>
-          <div class="table-note">Tahun dan PG di atas ikut berlaku. Gross dan Netto dalam kg.</div>
+          <div class="table-note">Gunakan fitur filter untuk menyaring data.</div>
         </div>
         <div class="table-note"><b id="dataRecordCount">0</b> data</div>
       </div>

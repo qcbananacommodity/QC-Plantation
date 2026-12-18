@@ -716,7 +716,6 @@
         <div class="chart-card">
           <div class="rc-ph-head"><h3>Potensi &amp; Actual Recovery A per PH - ${pg}</h3>
             <label class="rc-ph-filter">🏭 PH <select id="dashRecoveryPhSel${pg}">${phs.map((x) => `<option value="${esc(x)}">PH ${esc(x)}</option>`).join("")}</select></label></div>
-          <p class="rc-ph-note">Dihitung menurut PH penerima buah, walaupun buahnya berasal dari PG lain.</p>
           <div class="chart-box" style="height:320px"><canvas id="dashRecoveryPh${pg}"></canvas></div></div>
         <div class="chart-card"><h3>Persentase Mayor Defect - <span id="dashRecoveryPhTitle${pg}"></span></h3>
           <div class="rc-defect-wrap"><table class="rc-defect-table">${defectHead}<tbody id="dashRecoveryPhBody${pg}"></tbody></table></div></div>

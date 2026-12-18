@@ -138,7 +138,7 @@
       <div>
         <span class="eyebrow">Ringkasan Terbaru</span>
         <h3 id="heroYearTitle">Data Tahun …</h3>
-        <p>Dashboard selalu mengambil <b>tahun paling terbaru yang tersedia di data</b>, bukan tahun yang ditulis manual.</p>
+        <p>Dashboard menampilkan <b>tahun paling terbaru yang tersedia di data</b>.</p>
       </div>
       <div class="year-chip">📅 <span id="heroYearChip">…</span></div>
     </section>
@@ -150,19 +150,19 @@
           <span class="eyebrow">Monitoring Plantation</span>
           <h2>Menu Data QC Plantation</h2>
         </div>
-        <p>Pilih kategori pemeriksaan yang ingin dilihat.</p>
+        <p>Pilih kategori pengamatan yang ingin dilihat.</p>
       </div>
       <div class="menu-grid">
         <a href="pages/agronomi.html" class="menu-card">
           <div class="menu-icon">🌿</div>
           <h3>Agronomi</h3>
-          <p>Monitoring parameter agronomi tanaman.</p>
+          <p>Data pengamatan agronomi tanaman.</p>
           <span class="menu-arrow">→</span>
         </a>
         <a href="pages/propping.html" class="menu-card">
           <div class="menu-icon">🎍</div>
           <h3>Propping</h3>
-          <p>Monitoring kegiatan dan hasil propping.</p>
+          <p>Data pengamatan propping.</p>
           <span class="menu-arrow">→</span>
         </a>
       </div>
@@ -175,31 +175,31 @@
           <span class="eyebrow">Monitoring Packing House</span>
           <h2>Menu Data QC PH</h2>
         </div>
-        <p>Data incoming dan hasil produksi packing house.</p>
+        <p>Pilih kategori yang ingin dilihat.</p>
       </div>
       <div class="menu-grid">
         <a href="pages/incoming.html" class="menu-card">
           <div class="menu-icon">📥</div>
           <h3>Incoming by Hand</h3>
-          <p>Pemeriksaan hand masuk dan sebaran defect.</p>
+          <p>Data pengamatan incoming by hand.</p>
           <span class="menu-arrow">→</span>
         </a>
         <a href="pages/produksi.html" class="menu-card">
           <div class="menu-icon">📦</div>
           <h3>Data Produksi</h3>
-          <p>Hasil produksi dan recovery per lokasi.</p>
+          <p>Data produksi harian.</p>
           <span class="menu-arrow">→</span>
         </a>
         <a href="pages/calibration.html" class="menu-card">
           <div class="menu-icon">📏</div>
-          <h3>Data Calibration</h3>
-          <p>Hasil kalibrasi per lokasi.</p>
+          <h3>Data Calibration Hand Atas</h3>
+          <p>Data pengamatan calibration hand atas.</p>
           <span class="menu-arrow">→</span>
         </a>
         <a href="pages/box-weight.html" class="menu-card">
-          <div class="menu-icon">📏</div>
+          <div class="menu-icon">⚖️</div>
           <h3>Data Box Weight</h3>
-          <p>Hasil pengamatan box weight.</p>
+          <p>Data pengamatan box weight.</p>
           <span class="menu-arrow">→</span>
         </a>
       </div>
@@ -211,7 +211,7 @@
         <div>
           <span class="eyebrow">Analisis Agronomi</span>
           <h2>📊 Analisis Quartal</h2>
-          <p>Perbandingan hasil agronomi PG1, PG2, PG3, dan PG4 berdasarkan Quartal (tahun terbaru di data).</p>
+          <p>Perbandingan PG1, PG2, PG3, dan PG4 berdasarkan 4 Quartal.</p>
         </div>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
           <div id="dashQuartalInfo" class="chart-filter-info">Tahun - • 2PSFC • PG1–PG4</div>
@@ -241,8 +241,8 @@
     <section class="table-panel">
       <div class="table-toolbar">
         <div>
-          <h3>Rekap Kebersihan, Jumlah Sucker &amp; Calon Anakan per Lokasi</h3>
-          <div class="table-note">Lokasi yang diamati pada week terpilih, nilainya per umur tanaman (riwayat sampai week itu).</div>
+          <h3>Analisis Sucker per Lokasi berdasarkan Umur</h3>
+          <div class="table-note">Rekap Kebersihan, Jumlah Sucker & Calon Anakan per Lokasi.</div>
         </div>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
           <div class="table-note"><b id="dashSuckerCount">0</b> lokasi</div>
@@ -412,7 +412,7 @@
         <div>
           <span class="eyebrow">Analisis Recovery A</span>
           <h2>Progress Potensi dan Actual Recovery A</h2>
-          <p>Potensi Recovery A dan Actual Recovery A per PG pada 6 week terakhir, beserta persentase Mayor Defect (Handling, Plantation, Others).</p>
+          <p>Potensi Recovery A dan Actual Recovery A per PG pada 10 week terakhir, beserta persentase Mayor Defect (Handling, Plantation, Others).</p>
         </div>
       </div>
       <div id="dashRecoveryGrid"><div class="empty-box">Memuat grafik...</div></div>
