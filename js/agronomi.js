@@ -160,10 +160,8 @@
   }
 
   function filteredRows() {
-    const { rows, year, pg } = agronomiState;
-    return rows.filter((r) =>
-      (year === "all" || String(r.tahun) === String(year)) &&
-      (pg === "all" || r.pg === pg));
+    const { rows, year } = agronomiState;
+    return rows.filter((r) => year === "all" || String(r.tahun) === String(year));
   }
 
   const trim = (v) => String(v ?? "").trim();
@@ -172,6 +170,7 @@
      Pilihannya hanya berisi data yang cocok dengan Tahun + PG (filter atas) dan filter sebelumnya.
      Filter ini hanya memengaruhi tabel "Data Agronomi". */
   const TABLE_FILTERS = [
+    { id: "pgFilter", key: "pg", all: "Semua PG", field: (r) => r.pg },
     { id: "statusUmurFilter", key: "statusUmur", all: "Semua Status & Umur", field: (r) => r.status_umur },
     { id: "wilayahFilter", key: "wilayah", all: "Semua Wilayah", field: (r) => r.wilayah },
     { id: "lokasiFilter", key: "lokasi", all: "Semua Lokasi", field: (r) => r.lokasi, text: true, list: "lokasiList" },
@@ -711,17 +710,19 @@
     buildManualForm();
 
     $("yearFilter").addEventListener("change", (e) => { agronomiState.year = e.target.value; agronomiState.page = 1; refreshView(); });
-    $("pgFilter").addEventListener("change", (e) => { agronomiState.pg = e.target.value; agronomiState.page = 1; refreshView(); });
     $("resetFilters").addEventListener("click", () => {
       agronomiState.year = "all"; agronomiState.pg = "all"; agronomiState.page = 1;
-      $("yearFilter").value = "all"; $("pgFilter").value = "all";
+      $("yearFilter").value = "all";
       if ($("agronomiAgeFilter")) $("agronomiAgeFilter").selectedIndex = 0;
       refreshView();
     });
 
     // Filter tabel (saling terhubung) -> hanya tabel Data Agronomi
     TABLE_FILTERS.forEach((f) => {
-      const apply = (value) => { agronomiState[f.key] = value; agronomiState.page = 1; updateTableFilters(); renderTable(); };
+      const apply = (value) => {
+        agronomiState[f.key] = value; agronomiState.page = 1; updateTableFilters(); renderTable();
+        if (f.key === "pg") renderSuckerLoc();                 // rekap Sucker mengikuti PG yang dipilih
+      };
       let timer;
       if (f.text) {                                            // Lokasi: bisa diketik
         $(f.id)?.addEventListener("input", (e) => {
@@ -737,6 +738,7 @@
       agronomiState.page = 1;
       updateTableFilters();
       renderTable();
+      renderSuckerLoc();
     });
 
     $("agronomiAgeFilter")?.addEventListener("change", renderQuartalCharts);

@@ -388,6 +388,21 @@
           <div id="dashCalPhTable" class="cal-table-wrap"></div>
         </div>
       </div>
+
+      <!-- DOKUMENTASI CALIBRATION -->
+      <div class="doc-block">
+        <div class="doc-head">
+          <div>
+            <h3>📷 Dokumentasi Calibration</h3>
+            <p>Foto kegiatan QC Calibration Hand Atas.</p>
+          </div>
+          <button id="dashCalibrationDocUploadBtn" class="btn btn-primary staff-only hidden">📷 Upload Foto</button>
+          <input id="dashCalibrationDocInput" type="file" accept="image/*" multiple hidden>
+        </div>
+        <div id="dashCalibrationDocGrid" class="doc-grid">
+          <div class="empty-box" style="grid-column:1/-1">Dokumentasi belum dimuat.</div>
+        </div>
+      </div>
     </section>
 
     <!-- ANALISIS RECOVERY A (dari Incoming by Hand + Data Produksi) -->
@@ -416,6 +431,148 @@
         </div>
       </div>
       <div id="dashRecoveryGrid"><div class="empty-box">Memuat grafik...</div></div>
+
+      <!-- DOKUMENTASI RECOVERY A -->
+      <div class="doc-block">
+        <div class="doc-head">
+          <div>
+            <h3>📷 Dokumentasi Recovery A</h3>
+            <p>Foto kegiatan QC Recovery A.</p>
+          </div>
+          <button id="dashRecoveryDocUploadBtn" class="btn btn-primary staff-only hidden">📷 Upload Foto</button>
+          <input id="dashRecoveryDocInput" type="file" accept="image/*" multiple hidden>
+        </div>
+        <div id="dashRecoveryDocGrid" class="doc-grid">
+          <div class="empty-box" style="grid-column:1/-1">Dokumentasi belum dimuat.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ANALISIS BOX WEIGHT (grafik sama dengan halaman Box Weight: per PG dan per PH) -->
+    <style>
+      .bw-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 20px; }
+      @media (max-width: 1100px) { .bw-row { grid-template-columns: minmax(0, 1fr); } }
+      .bw-produk { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 800; color: #52645a; }
+      .bw-produk select { border: 1px solid #ccd9d1; border-radius: 99px; padding: 8px 12px; background: #fff; color: #183026; font-size: 13px; min-width: 130px; }
+      .bw-sub { display: flex; justify-content: space-between; align-items: flex-start; gap: 15px; flex-wrap: wrap; margin: 26px 0 14px; padding-top: 20px; border-top: 1px solid var(--border); }
+      .bw-sub h3 { font-size: 16px; color: var(--g9); }
+      .bw-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+      .bw-head h3 { margin: 0; }
+      .bw-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+      .bw-filters { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; max-width: 100%; }
+      .bw-filters .bw-pills { justify-content: flex-end; }
+      @media (max-width: 700px) { .bw-filters { align-items: flex-start; width: 100%; } .bw-filters .bw-pills { justify-content: flex-start; } }
+      .bw-pill { border: 1px solid #ccd9d1; background: #fff; color: #183026; border-radius: 99px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer; }
+      .bw-pill.active { background: #1f4e79; border-color: #1f4e79; color: #fff; }
+      .bw-chart-box { position: relative; height: 380px; }
+      .bw-table-wrap { overflow: auto; border-radius: 10px; border: 1px solid #edf1ee; }
+      .bw-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 11.5px; text-align: center; white-space: nowrap; }
+      .bw-table th, .bw-table td { padding: 0 5px; height: 40px; border-bottom: 1px solid #edf1ee; box-sizing: border-box; }
+      .bw-table thead th { background: #f4f7f5; color: #123f2a; font-weight: 800; position: sticky; top: 0; z-index: 2; }
+      .bw-table th:first-child { position: sticky; left: 0; z-index: 3; text-align: left; background: #f4f7f5; font-weight: 800; padding: 0 12px; }
+      .bw-table tbody tr { cursor: pointer; }
+      .bw-table tbody tr.sel th:first-child { box-shadow: inset 3px 0 0 #1f4e79; background: #e6eef7; }
+      .bw-table td.none { color: #9aa8a0; }
+    </style>
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <span class="eyebrow">Analisis Box Weight</span>
+          <h2>⚖️ Box Weight</h2>
+          <p>Komposisi berat box (Under, Good, Over) per minggu pada 8 week terakhir yang ada datanya, per PG dan per PH.</p>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <label class="bw-produk">📦 Produk <select id="dashBwProduk" aria-label="Pilih produk"></select></label>
+          <a href="pages/box-weight.html" class="mini-link">Lihat data →</a>
+        </div>
+      </div>
+
+      <div id="dashBwMsg" class="empty-box">Memuat grafik...</div>
+
+      <div id="dashBwBody" class="hidden">
+        <!-- PROGRESS PER PG -->
+        <h3 style="font-size:16px;color:var(--g9);margin:0 0 4px">Progress per PG</h3>
+        <p class="table-note" style="margin-bottom:12px">Komposisi berat box per minggu untuk setiap PG.</p>
+        <div class="bw-row">
+          <div class="chart-card">
+            <div class="bw-head">
+              <h3 id="dashBwChartTitle">Semua PG</h3>
+              <div id="dashBwPgPills" class="bw-pills">
+                <button type="button" class="bw-pill active" data-pg="all">Semua PG</button>
+                <button type="button" class="bw-pill" data-pg="PG1">PG1</button>
+                <button type="button" class="bw-pill" data-pg="PG2">PG2</button>
+                <button type="button" class="bw-pill" data-pg="PG3">PG3</button>
+                <button type="button" class="bw-pill" data-pg="PG4">PG4</button>
+              </div>
+            </div>
+            <div class="bw-chart-box"><canvas id="dashBwChart"></canvas></div>
+          </div>
+          <div class="chart-card">
+            <div class="bw-head">
+              <h3>Persentase PG per minggu</h3>
+              <div id="dashBwMetricPills" class="bw-pills">
+                <button type="button" class="bw-pill active" data-m="under">Under Weight %</button>
+                <button type="button" class="bw-pill" data-m="over">Over Weight %</button>
+                <button type="button" class="bw-pill" data-m="good">Good Weight %</button>
+              </div>
+            </div>
+            <p class="table-note" style="margin-bottom:8px">Semakin pekat warna, semakin tinggi persentase. Klik baris PG untuk mengganti grafik.</p>
+            <div id="dashBwTable" class="bw-table-wrap"></div>
+          </div>
+        </div>
+
+        <!-- PROGRESS PER PH -->
+        <div class="bw-sub">
+          <div>
+            <h3>Progress per PH</h3>
+            <p class="table-note">Komposisi berat box per minggu untuk setiap PH. Pilih PG, lalu PH-nya.</p>
+          </div>
+          <div class="bw-filters">
+            <div id="dashBwPhPgPills" class="bw-pills">
+              <button type="button" class="bw-pill active" data-pg="all">Semua PG</button>
+              <button type="button" class="bw-pill" data-pg="PG1">PG1</button>
+              <button type="button" class="bw-pill" data-pg="PG2">PG2</button>
+              <button type="button" class="bw-pill" data-pg="PG3">PG3</button>
+              <button type="button" class="bw-pill" data-pg="PG4">PG4</button>
+            </div>
+            <div id="dashBwPhPills" class="bw-pills"></div>
+          </div>
+        </div>
+        <div id="dashBwPhMsg" class="empty-box hidden">Memuat...</div>
+        <div id="dashBwPhBody" class="bw-row">
+          <div class="chart-card">
+            <div class="bw-head"><h3 id="dashBwPhChartTitle">Semua PG · Semua PH</h3></div>
+            <div class="bw-chart-box"><canvas id="dashBwPhChart"></canvas></div>
+          </div>
+          <div class="chart-card">
+            <div class="bw-head">
+              <h3>Persentase PH per minggu</h3>
+              <div id="dashBwPhMetricPills" class="bw-pills">
+                <button type="button" class="bw-pill active" data-m="under">Under Weight %</button>
+                <button type="button" class="bw-pill" data-m="over">Over Weight %</button>
+                <button type="button" class="bw-pill" data-m="good">Good Weight %</button>
+              </div>
+            </div>
+            <p class="table-note" style="margin-bottom:8px">Semakin pekat warna, semakin tinggi persentase. Klik baris PH untuk mengganti grafik.</p>
+            <div id="dashBwPhTable" class="bw-table-wrap"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- DOKUMENTASI BOX WEIGHT -->
+      <div class="doc-block">
+        <div class="doc-head">
+          <div>
+            <h3>📷 Dokumentasi Box Weight</h3>
+            <p>Foto kegiatan QC Box Weight.</p>
+          </div>
+          <button id="dashBoxWeightDocUploadBtn" class="btn btn-primary staff-only hidden">📷 Upload Foto</button>
+          <input id="dashBoxWeightDocInput" type="file" accept="image/*" multiple hidden>
+        </div>
+        <div id="dashBoxWeightDocGrid" class="doc-grid">
+          <div class="empty-box" style="grid-column:1/-1">Dokumentasi belum dimuat.</div>
+        </div>
+      </div>
     </section>
 
     <!-- AKSES & CATATAN -->

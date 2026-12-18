@@ -580,6 +580,9 @@
     injectStyle();
     renderHead();
     bind();
+    // Dokumentasi: bucket + folder SAMA dengan galeri di dashboard
+    if (typeof createDocGallery === "function") createDocGallery({ gridId: "calibrationDocGrid", btnId: "calibrationDocUploadBtn", inputId: "calibrationDocInput",
+      bucket: "calibration-docs", folder: "calibration", label: "Calibration" });
     if (!client()) { showSummaryMessage("Supabase belum terhubung (cek js/app.js)."); renderBody([], "Supabase belum terhubung."); return; }
     await refreshAll(true);
   });

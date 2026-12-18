@@ -1,6 +1,6 @@
 /* =====================================================
    dashboard.js
-   Halaman Dashboard: Girth, Sucker, Propping.
+   Halaman Dashboard: Girth, Sucker, Propping, Calibration, Recovery A, Box Weight.
    - Propping: grafik Terproping (weekly PG) + Minimum & Average (5 week terakhir)
    - Sucker: tabel rekap kebersihan & jumlah sucker per lokasi (dari agronomi_data)
    - Girth: dihapus dulu
@@ -535,9 +535,18 @@
         bucket: "agronomi-docs", folder: "agronomi", legacyFolders: ["sucker"], label: "Agronomi" });
       gallery({ gridId: "dashProppingDocGrid", btnId: "dashProppingDocUploadBtn", inputId: "dashProppingDocInput",
         bucket: "propping-docs", folder: "propping", label: "Propping" });
+      gallery({ gridId: "dashCalibrationDocGrid", btnId: "dashCalibrationDocUploadBtn", inputId: "dashCalibrationDocInput",
+        bucket: "calibration-docs", folder: "calibration", label: "Calibration" });
+      gallery({ gridId: "dashRecoveryDocGrid", btnId: "dashRecoveryDocUploadBtn", inputId: "dashRecoveryDocInput",
+        bucket: "recovery-docs", folder: "recovery", label: "Recovery A" });
+      gallery({ gridId: "dashBoxWeightDocGrid", btnId: "dashBoxWeightDocUploadBtn", inputId: "dashBoxWeightDocInput",
+        bucket: "box-weight-docs", folder: "box-weight", label: "Box Weight" });
     } else {
       createDocs({ prefix: "dashAgronomi", bucket: "agronomi-docs", folder: "agronomi", label: "Agronomi" });
       createDocs({ prefix: "dashPropping", bucket: "propping-docs", folder: "propping", label: "Propping" });
+      createDocs({ prefix: "dashCalibration", bucket: "calibration-docs", folder: "calibration", label: "Calibration" });
+      createDocs({ prefix: "dashRecovery", bucket: "recovery-docs", folder: "recovery", label: "Recovery A" });
+      createDocs({ prefix: "dashBoxWeight", bucket: "box-weight-docs", folder: "box-weight", label: "Box Weight" });
     }
   }
 
@@ -699,7 +708,7 @@
     const phsOf = (pg) => ph
       ? ph.list.filter((x) => x.pg === pg).map((x) => x.ph).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
       : [];
-    if (ph) rcInjectStyle();
+    rcInjectStyle();
 
     rcIds.forEach((id) => { if (charts[id]) { try { charts[id].destroy(); } catch (e) { /* abaikan */ } delete charts[id]; } });
     rcIds = [];
@@ -709,47 +718,58 @@
       `<th class="${RC_TOTAL_KEYS.has(k) ? "rc-d-total" : ""}">${esc(l)}</th>`).join("")).join("");
     const defectHead = `<thead><tr><th rowspan="2" class="rc-d-week">Week</th>${head1}</tr><tr>${head2}</tr></thead>`;
 
-    grid.innerHTML = PG_LIST.map((pg) => {
-      const body = rcDefectBody(weeks, (w) => inc.get(`${pg}|${w.tahun}|${w.week}`));
-      const phs = phsOf(pg);
-      const phRow = !phs.length ? "" : `<div class="rc-row">
-        <div class="chart-card">
-          <div class="rc-ph-head"><h3>Potensi &amp; Actual Recovery A per PH - ${pg}</h3>
-            <label class="rc-ph-filter">🏭 PH <select id="dashRecoveryPhSel${pg}">${phs.map((x) => `<option value="${esc(x)}">PH ${esc(x)}</option>`).join("")}</select></label></div>
-          <div class="chart-box" style="height:320px"><canvas id="dashRecoveryPh${pg}"></canvas></div></div>
-        <div class="chart-card"><h3>Persentase Mayor Defect - <span id="dashRecoveryPhTitle${pg}"></span></h3>
-          <div class="rc-defect-wrap"><table class="rc-defect-table">${defectHead}<tbody id="dashRecoveryPhBody${pg}"></tbody></table></div></div>
+    // Tampilan ringkas seperti Calibration: baris 1 = per PG (pilih PG), baris 2 = per PH milik PG itu (pilih PH)
+    const pgOpts = PG_LIST.map((pg) => `<option value="${pg}">${pg}</option>`).join("");
+    grid.innerHTML = `<div class="rc-ph-head"><h3 id="dashRcPgTitle">Progress Potensi &amp; Actual Recovery A - PG1</h3>
+        <label class="rc-ph-filter">📍 PG <select id="dashRcPgSel">${pgOpts}</select></label></div>
+      <div class="rc-row">
+        <div class="chart-card"><div class="chart-box" style="height:320px"><canvas id="dashRcPgChart"></canvas></div></div>
+        <div class="chart-card"><h3>Persentase Mayor Defect - <span id="dashRcPgName"></span></h3>
+          <div class="rc-defect-wrap"><table class="rc-defect-table">${defectHead}<tbody id="dashRcPgBody"></tbody></table></div></div>
+      </div>
+      <div id="dashRcPhBox" class="hidden">
+        <div class="rc-ph-head" style="margin-top:22px"><h3 id="dashRcPhTitle">Potensi &amp; Actual Recovery A per PH</h3>
+          <label class="rc-ph-filter">🏭 PH <select id="dashRcPhSel"></select></label></div>
+        <div class="rc-row">
+          <div class="chart-card"><div class="chart-box" style="height:320px"><canvas id="dashRcPhChart"></canvas></div></div>
+          <div class="chart-card"><h3>Persentase Mayor Defect - <span id="dashRcPhName"></span></h3>
+            <div class="rc-defect-wrap"><table class="rc-defect-table">${defectHead}<tbody id="dashRcPhBody"></tbody></table></div></div>
+        </div>
       </div>`;
-      return `<div class="rc-row">
-        <div class="chart-card"><h3>Progress Potensi &amp; Actual Recovery A - ${pg}</h3>
-          <div class="chart-box" style="height:320px"><canvas id="dashRecovery${pg}"></canvas></div></div>
-        <div class="chart-card"><h3>Persentase Mayor Defect - ${pg}</h3>
-          <div class="rc-defect-wrap"><table class="rc-defect-table">${defectHead}<tbody>${body}</tbody></table></div></div>
-      </div>${phRow}`;
-    }).join("");
-
-    PG_LIST.forEach((pg) => {
-      const rows = rcRows(weeks, (w) => inc.get(`${pg}|${w.tahun}|${w.week}`), (w) => act.get(`${pg}|${w.tahun}|${w.week}`));
-      const id = "dashRecovery" + pg;
-      rcIds.push(id);
+    rcIds = ["dashRcPgChart", "dashRcPhChart"];
+    const redraw = (id, labels, rows) => {
+      if (charts[id]) { try { charts[id].destroy(); } catch (e) { /* abaikan */ } delete charts[id]; }
       drawChart(id, rcConfig(labels, rows));
+    };
 
-      // blok per PH + filternya
-      const sel = $("dashRecoveryPhSel" + pg);
-      if (!sel || !ph) return;
-      const phId = "dashRecoveryPh" + pg;
-      rcIds.push(phId);
-      const draw = () => {
-        const code = sel.value;
-        const phRows = rcRows(weeks, (w) => ph.inc.get(`${code}|${w.tahun}|${w.week}`), (w) => ph.act.get(`${code}|${w.tahun}|${w.week}`));
-        if (charts[phId]) { try { charts[phId].destroy(); } catch (e) { /* abaikan */ } delete charts[phId]; }
-        drawChart(phId, rcConfig(labels, phRows));
-        $("dashRecoveryPhTitle" + pg).textContent = "PH " + code;
-        $("dashRecoveryPhBody" + pg).innerHTML = rcDefectBody(weeks, (w) => ph.inc.get(`${code}|${w.tahun}|${w.week}`));
-      };
-      sel.addEventListener("change", draw);
-      draw();
-    });
+    const pgSel = $("dashRcPgSel"), phSel = $("dashRcPhSel");
+    function drawPh() {
+      const pg = pgSel.value, code = phSel.value;
+      if (!code) return;
+      const phRows = rcRows(weeks, (w) => ph.inc.get(`${code}|${w.tahun}|${w.week}`), (w) => ph.act.get(`${code}|${w.tahun}|${w.week}`));
+      redraw("dashRcPhChart", labels, phRows);
+      $("dashRcPhTitle").textContent = `Potensi & Actual Recovery A per PH - ${pg}`;
+      $("dashRcPhName").textContent = "PH " + code;
+      $("dashRcPhBody").innerHTML = rcDefectBody(weeks, (w) => ph.inc.get(`${code}|${w.tahun}|${w.week}`));
+    }
+    function drawPg() {
+      const pg = pgSel.value;
+      const rows = rcRows(weeks, (w) => inc.get(`${pg}|${w.tahun}|${w.week}`), (w) => act.get(`${pg}|${w.tahun}|${w.week}`));
+      redraw("dashRcPgChart", labels, rows);
+      $("dashRcPgTitle").textContent = `Progress Potensi & Actual Recovery A - ${pg}`;
+      $("dashRcPgName").textContent = pg;
+      $("dashRcPgBody").innerHTML = rcDefectBody(weeks, (w) => inc.get(`${pg}|${w.tahun}|${w.week}`));
+      // daftar PH ikut PG yang dipilih
+      const phs = phsOf(pg);
+      $("dashRcPhBox").classList.toggle("hidden", !phs.length);
+      if (phs.length) {
+        phSel.innerHTML = phs.map((x) => `<option value="${esc(x)}">PH ${esc(x)}</option>`).join("");
+        drawPh();
+      }
+    }
+    pgSel.addEventListener("change", drawPg);
+    phSel.addEventListener("change", drawPh);
+    drawPg();
   }
 
   /* ---------- CALIBRATION HAND ATAS ----------
@@ -962,6 +982,221 @@
     renderPh();
   }
 
+  /* ---------- BOX WEIGHT ----------
+     Sama dengan grafik di halaman Box Weight: komposisi Under / Good / Over per minggu,
+     per PG dan per PH. Data dari fungsi box_weight_weekly dan box_weight_weekly_ph (09-box-weight.sql).
+     8 week terakhir yang ada datanya (semua tahun); produk dipilih lewat dropdown. */
+  const BW_WEEKS = 8;
+  const BW_CAT = { under: { label: "Under", color: "#c2610c" }, good: { label: "Good", color: "#2e8b57" }, over: { label: "Over", color: "#c0392b" } };
+  const BW_PG_ROWS = ["all", ...PG_LIST];
+  const bw = { produk: "", pg: "all", metric: "under", data: null, seq: 0, phPg: "all", ph: "all", phMetric: "under", phData: null, phSeq: 0 };
+
+  const bwPct = (v) => `${v.toFixed(1).replace(".", ",")}%`;
+  const bwWeekLabel = (w) => `${String(w.tahun).slice(-2)}' ${w.week}`;
+  const bwPgName = (k) => (k === "all" ? "Semua PG" : k);
+  const bwPhName = (k) => (k === "all" ? "Semua PH" : "PH " + k);
+  const bwTotal = (c) => (c ? c.under + c.good + c.over + (c.lain || 0) : 0);   // lain = box di celah rumus Excel (tidak masuk Under/Good/Over)
+  const bwSort = (a) => [...a].map(String).sort((x, y) => x.localeCompare(y, undefined, { numeric: true, sensitivity: "base" }));
+
+  function bwShowMsg(id, bodyId, html) {
+    $(bodyId)?.classList.add("hidden");
+    const m = $(id);
+    if (m) { m.innerHTML = html; m.classList.remove("hidden"); }
+  }
+  const bwMissing = (err) => /function|schema cache/i.test(err.message || "") || err.code === "PGRST202" || err.code === "42883";
+
+  /* {pg|"all": {week-key: {under,good,over,lain}}} */
+  function bwPgMap() {
+    const m = { all: {} };
+    PG_LIST.forEach((p) => { m[p] = {}; });
+    (bw.data.rows || []).forEach((r) => {
+      const k = `${r.tahun}|${r.week}`;
+      [r.pg, "all"].forEach((g) => {
+        if (!m[g]) return;
+        const c = (m[g][k] ||= { under: 0, good: 0, over: 0, lain: 0 });
+        c.under += +r.under; c.good += +r.good; c.over += +r.over; c.lain += +(r.lain || 0);
+      });
+    });
+    return m;
+  }
+
+  /* {pg|"all": {ph|"all": {week-key: {under,good,over,lain}}}} */
+  function bwPhMap() {
+    const m = { all: {} };
+    (bw.phData.rows || []).forEach((r) => {
+      const k = `${r.tahun}|${r.week}`, ph = String(r.ph);
+      [r.pg, "all"].forEach((g) => {
+        const byPh = (m[g] ||= {});
+        [ph, "all"].forEach((p) => {
+          const c = ((byPh[p] ||= {})[k] ||= { under: 0, good: 0, over: 0, lain: 0 });
+          c.under += +r.under; c.good += +r.good; c.over += +r.over; c.lain += +(r.lain || 0);
+        });
+      });
+    });
+    return m;
+  }
+  const bwPhCell = (map, pg, ph, key) => (((map[pg] || {})[ph] || {})[key]);
+  const bwPhList = (map, pg) => bwSort(Object.keys(map[pg] || {}).filter((k) => k !== "all"));
+
+  function bwChartConfig(weeks, cells) {
+    const narrow = window.innerWidth < 600;
+    const pct = (key) => cells.map((c) => (bwTotal(c) ? (c[key] / bwTotal(c)) * 100 : null));
+    const labelPlugin = {
+      id: "bwSegLabels",
+      afterDatasetsDraw(chart) {
+        if (narrow) return;                  // di HP angka dalam batang terlalu rapat: lihat tabel / tooltip
+        const ctx = chart.ctx;
+        ctx.save();
+        ctx.font = "700 11px sans-serif";
+        ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        chart.data.datasets.forEach((ds, i) => {
+          chart.getDatasetMeta(i).data.forEach((bar, j) => {
+            const v = ds.data[j];
+            if (v == null || v < 4) return;
+            const p = bar.getProps(["x", "y", "base"], true);
+            ctx.fillText(bwPct(v), p.x, (p.y + p.base) / 2);
+          });
+        });
+        ctx.restore();
+      }
+    };
+    return {
+      type: "bar",
+      data: {
+        labels: weeks.map((w, i) => [bwWeekLabel(w), `n=${bwTotal(cells[i]).toLocaleString("id-ID")}`]),
+        datasets: ["under", "good", "over"].map((k) => ({
+          label: BW_CAT[k].label, data: pct(k), backgroundColor: BW_CAT[k].color, borderWidth: 0, barPercentage: 0.85, categoryPercentage: 0.9
+        }))
+      },
+      plugins: [labelPlugin],
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: { position: "top", labels: { boxWidth: 14 } },
+          tooltip: { callbacks: {
+            title: (it) => "Minggu " + String(it[0].label).split(",")[0],
+            label: (c) => `${c.dataset.label}: ${c.raw == null ? "-" : bwPct(c.raw)}`
+          } }
+        },
+        scales: {
+          x: { stacked: true, grid: { display: false }, ticks: { font: { size: narrow ? 9 : 11 } } },
+          y: { stacked: true, min: 0, max: 100, ticks: { stepSize: 25, callback: (v) => v + "%" } }
+        }
+      }
+    };
+  }
+
+  /* tabel persentase berwarna; rows = [{key, label, get(weekKey)}] */
+  function bwTableHtml(weeks, rows, metric, selected, attr, firstHead) {
+    const rgb = { under: "245,158,11", over: "220,53,40", good: "46,139,87" }[metric];
+    const vals = [];
+    rows.forEach((r) => weeks.forEach((w) => { const c = r.get(`${w.tahun}|${w.week}`); if (bwTotal(c)) vals.push((c[metric] / bwTotal(c)) * 100); }));
+    const max = Math.max(1, ...vals);
+    const body = rows.map((r) => {
+      const tds = weeks.map((w) => {
+        const c = r.get(`${w.tahun}|${w.week}`);
+        if (!bwTotal(c)) return '<td class="none">–</td>';
+        const v = (c[metric] / bwTotal(c)) * 100;
+        return `<td style="background:rgba(${rgb},${(0.08 + 0.62 * (v / max)).toFixed(2)})">${bwPct(v)}</td>`;
+      }).join("");
+      return `<tr ${attr}="${esc(r.key)}" class="${selected === r.key ? "sel" : ""}"><th>${esc(r.label)}</th>${tds}</tr>`;
+    }).join("");
+    return `<table class="bw-table"><thead><tr><th>${firstHead}</th>${weeks.map((w) => `<th>${bwWeekLabel(w)}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table>`;
+  }
+
+  function bwRenderPg() {
+    if (!bw.data) return;
+    const weeks = bw.data.weeks || [];
+    if (!weeks.length) { bwShowMsg("dashBwMsg", "dashBwBody", "Belum ada data Box Weight untuk ditampilkan."); return; }
+    $("dashBwMsg").classList.add("hidden"); $("dashBwBody").classList.remove("hidden");
+    const map = bwPgMap();
+    $("dashBwPgPills").querySelectorAll("[data-pg]").forEach((b) => b.classList.toggle("active", b.dataset.pg === bw.pg));
+    $("dashBwMetricPills").querySelectorAll("[data-m]").forEach((b) => b.classList.toggle("active", b.dataset.m === bw.metric));
+    $("dashBwChartTitle").textContent = `${bwPgName(bw.pg)} · ${bw.produk || "semua produk"}`;
+    drawChart("dashBwChart", bwChartConfig(weeks, weeks.map((w) => map[bw.pg][`${w.tahun}|${w.week}`])));
+    $("dashBwTable").innerHTML = bwTableHtml(weeks,
+      BW_PG_ROWS.map((g) => ({ key: g, label: bwPgName(g), get: (k) => map[g][k] })), bw.metric, bw.pg, "data-pg", "PG");
+  }
+
+  function bwRenderPh() {
+    if (!bw.phData) return;
+    const weeks = bw.phData.weeks || [];
+    const map = bwPhMap();
+    const list = bwPhList(map, bw.phPg);
+    if (bw.ph !== "all" && !list.includes(bw.ph)) bw.ph = "all";
+
+    $("dashBwPhPgPills").querySelectorAll("[data-pg]").forEach((b) => b.classList.toggle("active", b.dataset.pg === bw.phPg));
+    $("dashBwPhMetricPills").querySelectorAll("[data-m]").forEach((b) => b.classList.toggle("active", b.dataset.m === bw.phMetric));
+    $("dashBwPhPills").innerHTML = ["all", ...list].map((p) =>
+      `<button type="button" class="bw-pill${bw.ph === p ? " active" : ""}" data-ph="${esc(p)}">${esc(bwPhName(p))}</button>`).join("");
+    $("dashBwPhChartTitle").textContent = `${bwPgName(bw.phPg)} · ${bwPhName(bw.ph)} · ${bw.produk || "semua produk"}`;
+
+    if (!weeks.length || !list.length) {
+      bwShowMsg("dashBwPhMsg", "dashBwPhBody", "Belum ada data PH untuk " + esc(bwPgName(bw.phPg)) + ".");
+      return;
+    }
+    $("dashBwPhMsg").classList.add("hidden"); $("dashBwPhBody").classList.remove("hidden");
+    drawChart("dashBwPhChart", bwChartConfig(weeks, weeks.map((w) => bwPhCell(map, bw.phPg, bw.ph, `${w.tahun}|${w.week}`))));
+    $("dashBwPhTable").innerHTML = bwTableHtml(weeks,
+      ["all", ...list].map((p) => ({ key: p, label: bwPhName(p), get: (k) => bwPhCell(map, bw.phPg, p, k) })), bw.phMetric, bw.ph, "data-ph", "PH");
+  }
+
+  async function bwLoadPh() {
+    const sb = getClient(), my = ++bw.phSeq;
+    const { data, error } = await sb.rpc("box_weight_weekly_ph", { p_year: null, p_produk: bw.produk || null, jumlah_week: BW_WEEKS });
+    if (my !== bw.phSeq) return;
+    if (error) {
+      console.error(error);
+      bwShowMsg("dashBwPhMsg", "dashBwPhBody", bwMissing(error)
+        ? "Fungsi <b>box_weight_weekly_ph</b> belum ada di Supabase. Jalankan <b>09-box-weight.sql</b> di SQL Editor."
+        : "Data PH tidak bisa dimuat: " + esc(error.message));
+      return;
+    }
+    bw.phData = data;
+    bwRenderPh();
+  }
+
+  async function bwLoad() {
+    const sb = getClient(), my = ++bw.seq;
+    const { data, error } = await sb.rpc("box_weight_weekly", { p_year: null, p_produk: bw.produk || null, jumlah_week: BW_WEEKS });
+    if (my !== bw.seq) return;
+    if (error) {
+      console.error(error);
+      bwShowMsg("dashBwMsg", "dashBwBody", bwMissing(error)
+        ? "Fungsi <b>box_weight_weekly</b> belum ada di Supabase. Jalankan <b>09-box-weight.sql</b> di SQL Editor dulu."
+        : "Data Box Weight tidak bisa dimuat: " + esc(error.message));
+      return;
+    }
+    const produk = data.produk || [];
+    const sel = $("dashBwProduk");
+    if (produk.length && (!bw.produk || !produk.includes(bw.produk))) {
+      bw.produk = produk.includes("C3A 5KG") ? "C3A 5KG" : produk[0];
+      sel.innerHTML = produk.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
+      sel.value = bw.produk;
+      return bwLoad();                                  // produk baru dipilih: ambil ulang untuk produk itu
+    }
+    sel.innerHTML = produk.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
+    sel.value = bw.produk;
+    bw.data = data;
+    bwRenderPg();
+    bwLoadPh();
+  }
+
+  function initBoxWeight() {
+    if (!$("dashBwBody")) return;
+    if (!getClient()) { bwShowMsg("dashBwMsg", "dashBwBody", "Supabase belum terhubung."); return; }
+    $("dashBwProduk").addEventListener("change", (e) => { bw.produk = e.target.value; bwLoad(); });
+    $("dashBwPgPills").addEventListener("click", (e) => { const b = e.target.closest("[data-pg]"); if (b) { bw.pg = b.dataset.pg; bwRenderPg(); } });
+    $("dashBwMetricPills").addEventListener("click", (e) => { const b = e.target.closest("[data-m]"); if (b) { bw.metric = b.dataset.m; bwRenderPg(); } });
+    $("dashBwTable").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-pg]"); if (tr) { bw.pg = tr.dataset.pg; bwRenderPg(); } });
+    $("dashBwPhPgPills").addEventListener("click", (e) => { const b = e.target.closest("[data-pg]"); if (b) { bw.phPg = b.dataset.pg; bw.ph = "all"; bwRenderPh(); } });
+    $("dashBwPhPills").addEventListener("click", (e) => { const b = e.target.closest("[data-ph]"); if (b) { bw.ph = b.dataset.ph; bwRenderPh(); } });
+    $("dashBwPhMetricPills").addEventListener("click", (e) => { const b = e.target.closest("[data-m]"); if (b) { bw.phMetric = b.dataset.m; bwRenderPh(); } });
+    $("dashBwPhTable").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-ph]"); if (tr) { bw.ph = tr.dataset.ph; bwRenderPh(); } });
+    bwLoad();
+  }
+
   /* ---------- INIT ---------- */
   document.addEventListener("DOMContentLoaded", () => {
     // TODO: data girth (menunggu detail)
@@ -972,5 +1207,6 @@
     initPropping();
     initCalibration();
     initRecovery();
+    initBoxWeight();
   });
 })();

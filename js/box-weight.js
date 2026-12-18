@@ -560,7 +560,7 @@
     $("bwPhPills").addEventListener("click", (e) => { const b = e.target.closest("[data-ph]"); if (b) { phProg.ph = b.dataset.ph; renderPh(); } });
     $("bwPhMetricPills").addEventListener("click", (e) => { const b = e.target.closest("[data-m]"); if (b) { phProg.metric = b.dataset.m; renderPh(); } });
     $("bwPhTable").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-ph]"); if (tr) { phProg.ph = tr.dataset.ph; renderPh(); } });
-    $("pgFilter").addEventListener("change", (e) => { state.pg = e.target.value; reload(); });
+    $("pgFilter").addEventListener("change", (e) => { state.pg = e.target.value; state.page = 1; loadOptions().then(loadTable); });   // PG kini filter tabel saja
     $("phFilter").addEventListener("change", (e) => { state.ph = e.target.value; reload(); });
     $("produkFilter").addEventListener("change", (e) => { state.produk = e.target.value; reload(); });
     $("weekFilter").addEventListener("change", (e) => { state.week = e.target.value; state.page = 1; loadTable(); });
@@ -583,6 +583,9 @@
     injectStyle();
     renderHead();
     bind();
+    // Dokumentasi: bucket + folder SAMA dengan galeri di dashboard
+    if (typeof createDocGallery === "function") createDocGallery({ gridId: "boxWeightDocGrid", btnId: "boxWeightDocUploadBtn", inputId: "boxWeightDocInput",
+      bucket: "box-weight-docs", folder: "box-weight", label: "Box Weight" });
     if (!client()) { renderBody([], "Supabase belum terhubung (cek js/app.js)."); return; }
     await refreshAll(true);
   });

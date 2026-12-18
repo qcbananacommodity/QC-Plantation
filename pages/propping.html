@@ -81,16 +81,6 @@
           <option value="wilayah">Wilayah</option>
         </select>
       </div>
-      <div class="filter-group">
-        <label for="pgFilter">📍 PG (TABEL SAJA)</label>
-        <select id="pgFilter">
-          <option value="all">Semua PG</option>
-          <option value="PG1">PG1</option>
-          <option value="PG2">PG2</option>
-          <option value="PG3">PG3</option>
-          <option value="PG4">PG4</option>
-        </select>
-      </div>
       <button id="resetFilters" class="btn btn-reset">↻ Reset Filter</button>
     </section>
 
@@ -211,6 +201,13 @@
 
       <!-- FILTER TAMBAHAN TABEL PROPPING -->
       <div class="filter-bar">
+        <div class="filter-group">
+          <label for="pgFilter">📍 PG</label>
+          <select id="pgFilter">
+            <option value="all">Semua PG</option>
+          </select>
+        </div>
+
         <div class="filter-group">
           <label for="wilayahFilter">📍 WILAYAH</label>
           <select id="wilayahFilter">
