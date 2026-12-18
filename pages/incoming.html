@@ -6,6 +6,7 @@
   <title>Incoming by Hand - QC Banana</title>
   <link rel="icon" href="../images/logoGGF.webp">
   <link rel="stylesheet" href="../css/style.css">
+  <script src="../js/auth-guard.js"></script>
   <style>
     /* kotak cari Lokasi di filter */
     .filter-group input[type="search"] {
@@ -16,7 +17,7 @@
     .data-table th.th-group { text-align: center; border-left: 1px solid rgba(255,255,255,.25); }
     .data-table th.th-sub { text-align: center; background: var(--g7); padding: 8px 6px; }
     .data-table td { text-align: center; }
-    .data-table td:nth-child(-n+9) { text-align: left; }
+    .data-table td:nth-child(-n+7) { text-align: left; }
   </style>
 </head>
 <body>
@@ -32,7 +33,7 @@
     </div>
 
     <nav class="sidebar-nav">
-      <a href="../index.html" class="nav-link">🏠 <span>Dashboard</span></a>
+      <a href="../dashboard.html" class="nav-link">🏠 <span>Dashboard</span></a>
 
       <div class="nav-section-title">📊 Data QC Plantation</div>
       <a href="agronomi.html" class="nav-link">🌿 <span>Agronomi</span></a>
@@ -68,7 +69,7 @@
       <div>
         <span class="eyebrow">Data QC PH</span>
         <h2>📥 Incoming by Hand</h2>
-        <p>Data buah atau produk incoming pada packing house.</p>
+        <p>Pemeriksaan hand yang masuk ke packing house: jumlah bad/good dan sebaran serta mayor defect.</p>
       </div>
       <div class="page-actions">
         <button id="uploadBtn" class="btn btn-light staff-only hidden">📤 Upload Excel</button>
@@ -76,7 +77,7 @@
       </div>
     </section>
 
-    <!-- FILTER ATAS (menempel saat di-scroll): Tahun & PG -->
+    <!-- FILTER (menempel saat di-scroll) -->
     <section class="filter-bar">
       <div class="filter-group">
         <label for="yearFilter">📅 TAHUN</label>
@@ -92,6 +93,14 @@
           <option value="PG4">PG4</option>
         </select>
       </div>
+      <div class="filter-group">
+        <label for="weekFilter">🗓 WEEK</label>
+        <select id="weekFilter"><option value="all">Semua Week</option></select>
+      </div>
+      <div class="filter-group">
+        <label for="lokasiSearch">🔎 LOKASI</label>
+        <input id="lokasiSearch" type="search" placeholder="Cari lokasi, mis. 017G" autocomplete="off">
+      </div>
       <button id="resetFilters" class="btn btn-reset">↻ Reset Filter</button>
     </section>
 
@@ -100,30 +109,10 @@
       <div class="table-toolbar">
         <div>
           <h3>Data Incoming by Hand</h3>
-          <div class="table-note">Gunakan fitur filter untuk mempermudah pencarian data.</div>
-          <div id="dataFilterHint" class="table-note hidden" style="color:#a43a43;margin-top:4px"></div>
+          <div class="table-note">Filter di atas berlaku untuk tabel. Geser ke samping untuk melihat semua kolom defect.</div>
         </div>
         <div class="table-note"><b id="dataRecordCount">0</b> data</div>
       </div>
-
-      <!-- FILTER TABEL (saling terhubung: PH -> Lokasi -> Week) -->
-      <section class="filter-bar table-filters">
-        <div class="filter-group">
-          <label for="phFilter">🏭 PH</label>
-          <select id="phFilter"><option value="all">Semua PH</option></select>
-        </div>
-        <div class="filter-group">
-          <label for="lokasiSearch">🔎 LOKASI</label>
-          <input id="lokasiSearch" type="search" list="lokasiList" placeholder="Cari lokasi, mis. 017G" autocomplete="off">
-          <datalist id="lokasiList"></datalist>
-        </div>
-        <div class="filter-group">
-          <label for="weekFilter">🗓 WEEK</label>
-          <select id="weekFilter"><option value="all">Semua Week</option></select>
-        </div>
-        <button id="tableReset" class="btn btn-reset">↻ Reset</button>
-      </section>
-
       <div class="table-wrap">
         <table class="data-table">
           <thead id="dataTableHead"></thead>

@@ -451,8 +451,8 @@
   }
 
   /* ---------- DOKUMENTASI FOTO (Storage) ----------
-     Sucker   : bucket agronomi-docs, folder sucker
-     Propping : bucket propping-docs, folder propping (sama dengan halaman Propping, jadi fotonya sama) */
+     Agronomi : bucket agronomi-docs, folder agronomi (+ folder lama sucker) - sama dengan halaman Agronomi
+     Propping : bucket propping-docs, folder propping - sama dengan halaman Propping */
   let staffMode = false;
   const docBoxes = [];
 
@@ -527,8 +527,18 @@
 
   function initDocs() {
     staffMode = typeof isStaff !== "undefined" ? isStaff : false;
-    createDocs({ prefix: "dashSucker", bucket: "agronomi-docs", folder: "sucker", label: "Sucker" });
-    createDocs({ prefix: "dashPropping", bucket: "propping-docs", folder: "propping", label: "Propping" });
+    // Pakai galeri yang SAMA dengan halaman Agronomi & Propping (createDocGallery di app.js), supaya foto dan tampilannya persis sama.
+    // Kalau createDocGallery tidak ada, jatuh ke galeri bawaan dashboard.
+    const gallery = typeof createDocGallery === "function" ? createDocGallery : null;
+    if (gallery) {
+      gallery({ gridId: "dashAgronomiDocGrid", btnId: "dashAgronomiDocUploadBtn", inputId: "dashAgronomiDocInput",
+        bucket: "agronomi-docs", folder: "agronomi", legacyFolders: ["sucker"], label: "Agronomi" });
+      gallery({ gridId: "dashProppingDocGrid", btnId: "dashProppingDocUploadBtn", inputId: "dashProppingDocInput",
+        bucket: "propping-docs", folder: "propping", label: "Propping" });
+    } else {
+      createDocs({ prefix: "dashAgronomi", bucket: "agronomi-docs", folder: "agronomi", label: "Agronomi" });
+      createDocs({ prefix: "dashPropping", bucket: "propping-docs", folder: "propping", label: "Propping" });
+    }
   }
 
   /* tombol Login di hero ikut tombol login di topbar; disembunyikan saat petugas sudah login */
@@ -743,6 +753,216 @@
     });
   }
 
+  /* ---------- CALIBRATION HAND ATAS ----------
+     Grafik UC / Good Call / OC + tabel ukuran, 5 week terakhir YANG ADA DATANYA untuk PG / PH itu.
+     Ukuran: s0 = <=35, s1..s15 = 36..50, s16 = >=51 | UC = s0..s7 | Good Call = s8..s11 (43-46) | OC = s12..s16
+     Aturan PH sama dengan halaman Calibration: PH 40 dan PH 107 milik PG2 (memuat buah dari PG lain juga). */
+  const CAL_TABLE = "calibration_data";
+  const CAL_PH_BY_PG = { PG1: ["8", "12", "14"], PG2: ["40", "107"], PG3: ["520", "529", "533", "541", "549", "588"], PG4: ["03", "04", "05"] };
+  const CAL_PH_OWNER = { "40": "PG2", "107": "PG2" };
+  const calPhKey = (p) => {
+    const t = String(p ?? "").toUpperCase().replace(/\s+/g, "").replace(/^PH/, "");
+    return /^\d+$/.test(t) ? (t.startsWith("0") ? t : String(Number(t))) : t;
+  };
+  const calPhLabel = (p) => { const k = calPhKey(p); return /^0\d/.test(k) ? "PH" + k : /^\d/.test(k) ? "PH " + k : String(p); };
+  const calPhVariants = (k) => [...new Set([k, "PH" + k, "PH " + k])];
+  const calPct = (v) => `${v.toFixed(1).replace(".", ",")}%`;
+  const calSumRange = (s, a, b) => s.slice(a, b + 1).reduce((x, y) => x + (Number(y) || 0), 0);
+  function calCategories(s) {
+    const uc = calSumRange(s, 0, 7), good = calSumRange(s, 8, 11), oc = calSumRange(s, 12, 16), t = uc + good + oc;
+    return { total: t, uc: t ? (uc / t) * 100 : 0, good: t ? (good / t) * 100 : 0, oc: t ? (oc / t) * 100 : 0 };
+  }
+
+  const calValueLabels = (rotate, size) => ({
+    id: "calValueLabels",
+    afterDatasetsDraw(chart) {
+      const ctx = chart.ctx;
+      ctx.save();
+      ctx.font = `600 ${size}px sans-serif`;
+      chart.data.datasets.forEach((ds, i) => {
+        if (!chart.isDatasetVisible(i)) return;
+        chart.getDatasetMeta(i).data.forEach((bar, j) => {
+          const v = ds.data[j];
+          if (v == null || isNaN(v)) return;
+          const { x, y } = bar.getProps(["x", "y"], true);
+          ctx.fillStyle = "#2d3b33";
+          if (rotate) { ctx.save(); ctx.translate(x, y - 5); ctx.rotate(-Math.PI / 2); ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(calPct(v), 0, 0); ctx.restore(); }
+          else { ctx.textAlign = "center"; ctx.textBaseline = "bottom"; ctx.fillText(calPct(v), x, y - 5); }
+        });
+      });
+      ctx.restore();
+    }
+  });
+
+  function calChartConfig(labels, cats) {
+    const narrow = window.innerWidth < 600;
+    const ds = (label, key, color) => ({ label, data: cats.map((c) => (c.total ? c[key] : null)), backgroundColor: color, borderRadius: 6, borderSkipped: false });
+    return {
+      type: "bar",
+      data: { labels, datasets: [ds("UC", "uc", "#e9bf50"), ds("Good Call", "good", "#247447"), ds("OC", "oc", "#e53935")] },
+      plugins: [calValueLabels(narrow, narrow ? 9 : 11)],
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        layout: { padding: { top: narrow ? 40 : 20 } },
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: { display: true, position: "top" },
+          tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${c.parsed.y == null ? "-" : c.parsed.y.toFixed(2).replace(".", ",") + "%"}` } }
+        },
+        scales: {
+          x: { grid: { display: false } },
+          y: { beginAtZero: true, min: 0, max: 100, title: { display: true, text: "Persentase (%)" }, ticks: { stepSize: 20, callback: (v) => v + "%" } }
+        }
+      }
+    };
+  }
+
+  function calDraw(canvasId, emptyId, labels, cats) {
+    const canvas = $(canvasId), empty = $(emptyId);
+    if (!canvas || typeof Chart === "undefined") return;
+    const old = Chart.getChart(canvas);
+    if (old) old.destroy();
+    const has = cats.some((c) => c.total > 0);
+    canvas.style.display = has ? "" : "none";
+    if (empty) empty.style.display = has ? "none" : "block";
+    if (has) new Chart(canvas, calChartConfig(labels, cats));
+  }
+
+  const CAL_SIZE_ROWS = [{ label: "< 36", idx: 0 }, ...Array.from({ length: 15 }, (_, i) => ({ label: String(36 + i), idx: i + 1 })), { label: "50>", idx: 16 }];
+  function calSizeTable(boxId, labels, arrays) {
+    const box = $(boxId);
+    if (!box) return;
+    if (!arrays.some((s) => s && calSumRange(s, 0, 16) > 0)) { box.innerHTML = '<div class="empty-box">Belum ada data.</div>'; return; }
+    const tot = arrays.map((s) => (s ? calSumRange(s, 0, 16) : 0));
+    const pct = (i, v) => (tot[i] ? (v / tot[i]) * 100 : 0);
+    const rows = CAL_SIZE_ROWS.map((r) => `<tr><th>${r.label}</th>${arrays.map((s, i) =>
+      `<td>${s && Number(s[r.idx]) > 0 ? calPct(pct(i, Number(s[r.idx]))) : ""}</td>`).join("")}</tr>`).join("");
+    const cat = (label, cls, fn) => `<tr class="cal-t-sum ${cls}"><th>${label}</th>${arrays.map((s, i) => `<td>${tot[i] ? fn(s, i) : ""}</td>`).join("")}</tr>`;
+    box.innerHTML = `<table class="cal-table">
+      <thead><tr><th>Cal/Week</th>${labels.map((l) => `<th>${esc(l)}</th>`).join("")}</tr></thead>
+      <tbody>${rows}
+        ${cat("Total", "cal-t-total", () => "100%")}
+        ${cat("Good Cal", "cal-t-good", (s, i) => calPct(pct(i, calSumRange(s, 8, 11))))}
+        ${cat("UC", "cal-t-uc", (s, i) => calPct(pct(i, calSumRange(s, 0, 7))))}
+        ${cat("OC", "cal-t-oc", (s, i) => calPct(pct(i, calSumRange(s, 12, 16))))}
+      </tbody></table>`;
+  }
+
+  const calWeekLabels = (weeks) => {
+    if (!weeks.length) return [];
+    const maxY = Math.max(...weeks.map((w) => w.tahun));
+    return weeks.map((w) => (w.tahun === maxY ? `Week ${w.week}` : `${String(w.tahun).slice(-2)}' ${w.week}`));
+  };
+
+  /* 5 week terakhir yang ada datanya untuk satu seri; filter(q) menambah syarat pg / ph */
+  async function calFetchLastWeeks(filter) {
+    const sb = getClient(), out = new Map(), step = 1000;
+    const cols = ["tahun", "week", ...Array.from({ length: 17 }, (_, i) => "s" + i)].join(",");
+    let from = 0, done = false;
+    while (!done) {
+      let q = sb.from(CAL_TABLE).select(cols);
+      q = filter(q).not("week", "is", null).not("tahun", "is", null);
+      const { data, error } = await q.order("tahun", { ascending: false }).order("week", { ascending: false })
+        .order("id", { ascending: true }).range(from, from + step - 1);
+      if (error) throw error;
+      for (const r of data) {
+        const k = `${r.tahun}|${r.week}`;
+        let e = out.get(k);
+        if (!e) {
+          if (out.size >= WEEKS) { done = true; break; }
+          e = { tahun: r.tahun, week: r.week, s: Array(17).fill(0) };
+          out.set(k, e);
+        }
+        for (let n = 0; n < 17; n++) e.s[n] += Number(r["s" + n]) || 0;
+      }
+      if (data.length < step) done = true; else from += step;
+    }
+    const list = [...out.values()].sort((a, b) => a.tahun - b.tahun || a.week - b.week);
+    return { weeks: list.map((e) => ({ tahun: e.tahun, week: e.week })), arrays: list.map((e) => e.s) };
+  }
+
+  function calInjectStyle() {
+    if ($("calStyle")) return;
+    const st = document.createElement("style");
+    st.id = "calStyle";
+    st.textContent = `
+      .cal-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+      @media (max-width:1000px){.cal-row{grid-template-columns:minmax(0,1fr)}}
+      .cal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+      .cal-ph-filter{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800;color:#52645a}
+      .cal-ph-filter select{border:1px solid #ccd9d1;border-radius:99px;padding:8px 12px;background:#fff;color:#183026;font-size:13px;min-width:120px}
+      .cal-note{font-size:11px;color:#718078}
+      .cal-chart-box{height:340px;position:relative}
+      .cal-empty-msg{display:none;padding:40px 10px;text-align:center;color:#718078}
+      .cal-table-wrap{overflow:auto;height:340px;border-radius:10px}
+      .cal-table{border-collapse:separate;border-spacing:0;width:100%;font-size:12px;text-align:center;white-space:nowrap}
+      .cal-table th,.cal-table td{padding:0 8px;height:30px;box-sizing:border-box;border-bottom:1px solid #edf1ee}
+      .cal-table thead th{background:#f4f7f5;color:#123f2a;font-weight:800;position:sticky;top:0;z-index:3}
+      .cal-table thead th:first-child{left:0;z-index:5}
+      .cal-table tbody th{text-align:left;font-weight:800;background:#f4f7f5;position:sticky;left:0;z-index:2}
+      .cal-table tr.cal-t-sum th,.cal-table tr.cal-t-sum td{position:sticky;z-index:4;color:#fff;font-weight:800;border-bottom:0}
+      .cal-table tr.cal-t-sum th{left:0;z-index:6;text-align:left}
+      .cal-table tr.cal-t-total th,.cal-table tr.cal-t-total td{bottom:90px;background:#fff;color:#183026;border-top:2px solid #cfd9d3}
+      .cal-table tr.cal-t-good th,.cal-table tr.cal-t-good td{bottom:60px;background:#247447}
+      .cal-table tr.cal-t-uc th,.cal-table tr.cal-t-uc td{bottom:30px;background:#e9bf50;color:#3d3300}
+      .cal-table tr.cal-t-oc th,.cal-table tr.cal-t-oc td{bottom:0;background:#e53935}
+    `;
+    document.head.appendChild(st);
+  }
+
+  function initCalibration() {
+    const pgSel = $("dashCalPG"), phSel = $("dashCalPH");
+    if (!pgSel || !phSel) return;
+    calInjectStyle();
+    if (!getClient()) {
+      ["dashCalPgEmpty", "dashCalPhEmpty"].forEach((id) => { const e = $(id); if (e) { e.textContent = "Supabase belum terhubung."; e.style.display = "block"; } });
+      return;
+    }
+    const st = { pg: pgSel.value || "PG1", ph: "" };
+    let pgSeq = 0, phSeq = 0;
+
+    async function renderPg() {
+      const my = ++pgSeq, pg = st.pg;
+      $("dashCalPgTitle").textContent = `Persentase Calibration ${pg}`;
+      let r;
+      try { r = await calFetchLastWeeks((q) => q.eq("pg", pg)); }
+      catch (e) { console.error("Calibration PG:", e); r = { weeks: [], arrays: [] }; }
+      if (my !== pgSeq || pg !== st.pg) return;
+      const labels = calWeekLabels(r.weeks);
+      calDraw("dashCalPgChart", "dashCalPgEmpty", labels, r.arrays.map(calCategories));
+      calSizeTable("dashCalPgTable", labels, r.arrays);
+    }
+
+    async function renderPh() {
+      const my = ++phSeq, key = st.ph, pg = st.pg;
+      if (!key) return;
+      const owner = CAL_PH_OWNER[key] === pg;
+      $("dashCalPhTitle").textContent = `Persentase Calibration ${calPhLabel(key)}`;
+      $("dashCalPhNote").textContent = owner ? `Termasuk buah dari PG lain yang diproses di ${calPhLabel(key)}.` : "";
+      const v = calPhVariants(key);
+      let r;
+      try { r = await calFetchLastWeeks((q) => (owner ? q.in("ph", v) : q.eq("pg", pg).in("ph", v))); }
+      catch (e) { console.error("Calibration PH:", e); r = { weeks: [], arrays: [] }; }
+      if (my !== phSeq || key !== st.ph || pg !== st.pg) return;
+      const labels = calWeekLabels(r.weeks);
+      calDraw("dashCalPhChart", "dashCalPhEmpty", labels, r.arrays.map(calCategories));
+      calSizeTable("dashCalPhTable", labels, r.arrays);
+    }
+
+    function fillPh() {
+      const list = CAL_PH_BY_PG[st.pg] || [];
+      phSel.innerHTML = list.map((p) => `<option value="${esc(p)}">${esc(calPhLabel(p))}</option>`).join("");
+      st.ph = list.includes(st.ph) ? st.ph : (list[0] || "");
+      phSel.value = st.ph;
+    }
+
+    pgSel.addEventListener("change", () => { st.pg = pgSel.value; fillPh(); renderPg(); renderPh(); });
+    phSel.addEventListener("change", () => { st.ph = phSel.value; renderPh(); });
+    fillPh();
+    renderPg();
+    renderPh();
+  }
+
   /* ---------- INIT ---------- */
   document.addEventListener("DOMContentLoaded", () => {
     // TODO: data girth (menunggu detail)
@@ -751,6 +971,7 @@
     initSucker();
     initDocs();
     initPropping();
+    initCalibration();
     initRecovery();
   });
 })();

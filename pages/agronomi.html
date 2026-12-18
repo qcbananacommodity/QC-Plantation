@@ -6,6 +6,7 @@
   <title>Agronomi - QC Banana</title>
   <link rel="icon" href="../images/logoGGF.webp">
   <link rel="stylesheet" href="../css/style.css">
+  <script src="../js/auth-guard.js"></script>
 </head>
 <body>
   <div id="sidebarOverlay" class="sidebar-overlay"></div>
@@ -20,7 +21,7 @@
     </div>
 
     <nav class="sidebar-nav">
-      <a href="../index.html" class="nav-link">🏠 <span>Dashboard</span></a>
+      <a href="../dashboard.html" class="nav-link">🏠 <span>Dashboard</span></a>
 
       <div class="nav-section-title">📊 Data QC Plantation</div>
       <a href="agronomi.html" class="nav-link active">🌿 <span>Agronomi</span></a>
@@ -55,7 +56,7 @@
       <div>
         <span class="eyebrow">Data QC Plantation</span>
         <h2>🌿 Agronomi</h2>
-        <p>Data Pengamatan Agronomi.</p>
+        <p>Monitoring parameter agronomi tanaman.</p>
       </div>
       <div class="page-actions">
         <button id="agronomiUploadBtn" class="btn btn-light staff-only hidden">📤 Upload Excel</button>
@@ -89,7 +90,7 @@
         <div>
           <span class="eyebrow">Analisis Agronomi</span>
           <h2>📊 Analisis Quartal</h2>
-          <p>Perbandingan PG1, PG2, PG3, dan PG4 berdasarkan Quartal.</p>
+          <p>Perbandingan hasil agronomi PG1, PG2, PG3, dan PG4 berdasarkan Quartal. Tahun mengikuti filter di atas (Semua Tahun = tahun terbaru di data).</p>
         </div>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
           <div id="agronomiChartInfo" class="chart-filter-info">Tahun - • 2PSFC • PG1–PG4</div>
@@ -120,8 +121,8 @@
     <section class="table-panel">
       <div class="table-toolbar">
         <div>
-          <h3>Analisis Rata-Rata Sucker per Lokasi sesuai Umur</h3>
-          <div class="table-note">Rata-Rata Kebersihan Sucker, Jumlah Sucker &amp; Calon Anakan.</div>
+          <h3>Rekap Kebersihan, Jumlah Sucker & Calon Anakan per Lokasi</h3>
+          <div class="table-note">Lokasi yang diamati pada week terpilih, nilainya per umur tanaman (riwayat sampai week itu). Tahun dan PG di atas ikut berlaku.</div>
         </div>
         <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
           <div class="table-note"><b id="sucCount">0</b> lokasi</div>
@@ -159,33 +160,10 @@
       <div class="table-toolbar">
         <div>
           <h3>Data Agronomi</h3>
-          <div class="table-note">Gunakan fitur filter untuk mempermudah pencarian data.</div>
+          <div class="table-note">Filter tahun dan PG di atas berlaku untuk grafik dan tabel.</div>
         </div>
         <div class="table-note"><b id="agronomiRecordCount">0</b> data tampil</div>
       </div>
-
-      <!-- FILTER TABEL (saling terhubung: Status & Umur -> Wilayah -> Lokasi -> Week) -->
-      <section class="filter-bar table-filters">
-        <div class="filter-group">
-          <label for="statusUmurFilter">🌱 STATUS & UMUR</label>
-          <select id="statusUmurFilter"><option value="all">Semua Status & Umur</option></select>
-        </div>
-        <div class="filter-group">
-          <label for="wilayahFilter">📍 WILAYAH</label>
-          <select id="wilayahFilter"><option value="all">Semua Wilayah</option></select>
-        </div>
-        <div class="filter-group">
-          <label for="lokasiFilter">📍 LOKASI</label>
-          <input id="lokasiFilter" type="search" list="lokasiList" placeholder="Cari lokasi, mis. 017A" autocomplete="off">
-          <datalist id="lokasiList"></datalist>
-        </div>
-        <div class="filter-group">
-          <label for="weekFilter">🗓️ WEEK</label>
-          <select id="weekFilter"><option value="all">Semua Week</option></select>
-        </div>
-        <button id="agronomiTableReset" class="btn btn-reset">↻ Reset</button>
-      </section>
-
       <div class="table-wrap">
         <table class="data-table">
           <thead><tr id="agronomiTableHead"></tr></thead>

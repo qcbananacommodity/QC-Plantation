@@ -332,6 +332,9 @@
       AGRONOMI_COLUMNS.forEach((c) => { rec[c.key] = idx[c.key] === undefined ? null : convert(c, row[idx[c.key]]); });
       if (!rec.lokasi && !rec.tanggal && !rec.status_umur) continue;
 
+      // "Status dan Umur" di Excel adalah kolom rumus bantu; kalau kosong, susun dari Umur + Status (mis. 6PSFC)
+      if (!rec.status_umur && rec.umur != null && rec.status) rec.status_umur = rec.umur + String(rec.status).trim().toUpperCase();
+
       const why = [];
       if (!rec.pg) why.push("PG tidak valid (" + row[idx.pg] + ")");
       if (!rec.tanggal) why.push("Tanggal kosong");
@@ -623,7 +626,15 @@
     const head = $("sucHead"), body = $("sucBody"), sel = $("sucWeek");
     if (!head || !body || !sel) return;                       // blok HTML belum ditempel
 
-    const base = filteredRows().filter((r) => r.umur != null && r.lokasi);
+    // Seperti rumus Excel (AVERAGEIFS per Block + Umur): riwayat dikumpulkan per LOKASI, tidak dipecah per PG.
+    // Filter Tahun berlaku untuk semua baris; filter PG hanya menentukan lokasi mana yang tampil.
+    const { year: fYear, pg: fPg } = agronomiState;
+    const lk = (r) => trim(r.lokasi).toUpperCase();
+    const base = agronomiState.rows.filter((r) => r.umur != null && r.lokasi &&
+      (fYear === "all" || String(r.tahun) === String(fYear)));
+    // PG tiap lokasi = PG pada baris terbaru lokasi itu (supaya PG yang tidak konsisten antar-week tidak memecah riwayat)
+    const pgOf = new Map();
+    [...base].sort((a, b) => weekKey(a.week) - weekKey(b.week)).forEach((r) => { if (r.pg) pgOf.set(lk(r), r.pg); });
     // daftar week (terbaru di atas)
     const weeks = [...new Set(base.map((r) => r.week).filter(Boolean))].sort((a, b) => weekKey(b) - weekKey(a));
     if (sucState.week !== "all" && !weeks.includes(sucState.week)) sucState.week = weeks[0] || null;
@@ -633,8 +644,10 @@
 
     // Daftar lokasi = yang diamati pada week terpilih; nilai per umur = riwayat lokasi itu sampai week terpilih (seperti Excel)
     const selKey = sucState.week === "all" ? Infinity : weekKey(sucState.week);
-    const listed = new Set(base.filter((r) => sucState.week === "all" || r.week === sucState.week).map((r) => r.pg + "|" + r.lokasi));
-    const rows = base.filter((r) => listed.has(r.pg + "|" + r.lokasi) && weekKey(r.week) <= selKey);
+    const listed = new Set(base
+      .filter((r) => (sucState.week === "all" || r.week === sucState.week) && (fPg === "all" || pgOf.get(lk(r)) === fPg))
+      .map(lk));
+    const rows = base.filter((r) => listed.has(lk(r)));   // sama seperti Excel: semua week ikut dirata-rata (tanpa batas week)
     const maxUmur = Math.max(9, ...rows.map((r) => r.umur));
     const umurs = Array.from({ length: maxUmur }, (_, i) => i + 1);
 
@@ -650,7 +663,7 @@
     };
     rows.sort((x, y) => weekKey(x.week) - weekKey(y.week));
     rows.forEach((r) => {
-      put(locs, r.pg + "|" + r.lokasi, r, { pg: r.pg, lokasi: r.lokasi });
+      put(locs, lk(r), r, { pg: pgOf.get(lk(r)) || r.pg, lokasi: trim(r.lokasi) });
     });
     const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
 
