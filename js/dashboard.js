@@ -324,7 +324,7 @@
 
   /* ---------- REKAP SUCKER PER LOKASI (dari tabel agronomi_data) ---------- */
   const SUCKER_TABLE = "agronomi_data";
-  const SUC_GREEN = 80, SUC_YELLOW = 50;      // batas warna kebersihan (%)
+  const SUC_RED_BELOW = 60, SUC_YELLOW_MAX = 90;   // warna kebersihan (%): merah < 60, kuning 60-90, hijau > 90 (sama dengan halaman Agronomi)
   const sucState = { rows: [], week: null, pg: "all" };
   let quartalRows = [];
 
@@ -335,9 +335,9 @@
 
   function sucColor(v) {
     if (v == null) return "";
-    if (v >= SUC_GREEN) return "background:#2e9e5b;color:#fff";
-    if (v >= SUC_YELLOW) return "background:#ffe14d;color:#3d3300";
-    return "background:#e53935;color:#fff";
+    if (v < SUC_RED_BELOW) return "background:#e53935;color:#fff";        // 0 - 59,99  : merah
+    if (v <= SUC_YELLOW_MAX) return "background:#ffe14d;color:#3d3300";   // 60 - 90    : kuning
+    return "background:#2e9e5b;color:#fff";                               // di atas 90 : hijau
   }
 
   async function loadSucker(sb) {
@@ -361,26 +361,32 @@
     const head = $("dashSuckerHead"), body = $("dashSuckerBody"), selW = $("dashSuckerWeek");
     if (!head || !body || !selW) return;
 
-    const base = sucState.rows.filter((r) => sucState.pg === "all" || r.pg === sucState.pg);
-    const weeks = [...new Set(base.map((r) => r.week))].sort((a, b) => weekKey(b) - weekKey(a));
+    // Sama seperti halaman Agronomi & rumus Excel (AVERAGEIFS per Block + Umur):
+    // riwayat dikumpulkan per LOKASI (huruf besar/kecil dianggap sama), tidak dipecah per PG.
+    // PG tiap lokasi = PG pada baris PERTAMA lokasi itu (seperti XLOOKUP di Excel); filter PG hanya menentukan lokasi mana yang tampil.
+    const lk = (r) => String(r.lokasi || "").trim().toUpperCase();
+    const base = sucState.rows;
+    const pgOf = new Map();
+    [...base].sort((a, b) => weekKey(a.week) - weekKey(b.week)).forEach((r) => { if (r.pg && !pgOf.has(lk(r))) pgOf.set(lk(r), r.pg); });
+    const inPg = (r) => sucState.pg === "all" || pgOf.get(lk(r)) === sucState.pg;
+
+    const weeks = [...new Set(base.filter(inPg).map((r) => r.week))].sort((a, b) => weekKey(b) - weekKey(a));
     if (sucState.week !== "all" && !weeks.includes(sucState.week)) sucState.week = weeks[0] || null;
     selW.innerHTML = '<option value="all">Semua Week</option>' +
       weeks.map((w) => `<option value="${esc(w)}">Week ${esc(w)}</option>`).join("");
     selW.value = sucState.week ?? "all";
 
-    // lokasi yang diamati pada week terpilih; nilai per umur = riwayat lokasi itu sampai week terpilih (seperti Excel)
-    const selKey = sucState.week === "all" ? Infinity : weekKey(sucState.week);
-    const listed = new Set(base.filter((r) => sucState.week === "all" || r.week === sucState.week).map((r) => r.pg + "|" + r.lokasi));
-    const rows = base.filter((r) => listed.has(r.pg + "|" + r.lokasi) && weekKey(r.week) <= selKey)
-      .sort((a, b) => weekKey(a.week) - weekKey(b.week));
+    // daftar lokasi = yang diamati pada week terpilih; angka per umur = semua pengamatan lokasi itu (sama seperti Excel)
+    const listed = new Set(base.filter((r) => (sucState.week === "all" || r.week === sucState.week) && inPg(r)).map(lk));
+    const rows = base.filter((r) => listed.has(lk(r))).sort((a, b) => weekKey(a.week) - weekKey(b.week));
 
     const maxUmur = Math.max(9, ...rows.map((r) => r.umur));
     const umurs = Array.from({ length: maxUmur }, (_, i) => i + 1);
 
     const locs = new Map();
     rows.forEach((r) => {
-      const key = r.pg + "|" + r.lokasi;
-      if (!locs.has(key)) locs.set(key, { pg: r.pg, lokasi: r.lokasi, u: {} });
+      const key = lk(r);
+      if (!locs.has(key)) locs.set(key, { pg: pgOf.get(key) || r.pg, lokasi: String(r.lokasi).trim(), u: {} });
       const item = locs.get(key);
       item.status = r.status;                                   // status terbaru
       const cell = (item.u[r.umur] ||= { k: [], j: [], c: [] });
