@@ -324,7 +324,7 @@
 
   /* ---------- REKAP SUCKER PER LOKASI (dari tabel agronomi_data) ---------- */
   const SUCKER_TABLE = "agronomi_data";
-  const SUC_RED_BELOW = 60, SUC_YELLOW_MAX = 90;   // warna kebersihan (%): merah < 60, kuning 60-90, hijau > 90 (sama dengan halaman Agronomi)
+  const SUC_GREEN = 80, SUC_YELLOW = 50;      // batas warna kebersihan (%)
   const sucState = { rows: [], week: null, pg: "all" };
   let quartalRows = [];
 
@@ -335,9 +335,9 @@
 
   function sucColor(v) {
     if (v == null) return "";
-    if (v < SUC_RED_BELOW) return "background:#e53935;color:#fff";        // 0 - 59,99  : merah
-    if (v <= SUC_YELLOW_MAX) return "background:#ffe14d;color:#3d3300";   // 60 - 90    : kuning
-    return "background:#2e9e5b;color:#fff";                               // di atas 90 : hijau
+    if (v >= SUC_GREEN) return "background:#2e9e5b;color:#fff";
+    if (v >= SUC_YELLOW) return "background:#ffe14d;color:#3d3300";
+    return "background:#e53935;color:#fff";
   }
 
   async function loadSucker(sb) {
@@ -361,32 +361,26 @@
     const head = $("dashSuckerHead"), body = $("dashSuckerBody"), selW = $("dashSuckerWeek");
     if (!head || !body || !selW) return;
 
-    // Sama seperti halaman Agronomi & rumus Excel (AVERAGEIFS per Block + Umur):
-    // riwayat dikumpulkan per LOKASI (huruf besar/kecil dianggap sama), tidak dipecah per PG.
-    // PG tiap lokasi = PG pada baris PERTAMA lokasi itu (seperti XLOOKUP di Excel); filter PG hanya menentukan lokasi mana yang tampil.
-    const lk = (r) => String(r.lokasi || "").trim().toUpperCase();
-    const base = sucState.rows;
-    const pgOf = new Map();
-    [...base].sort((a, b) => weekKey(a.week) - weekKey(b.week)).forEach((r) => { if (r.pg && !pgOf.has(lk(r))) pgOf.set(lk(r), r.pg); });
-    const inPg = (r) => sucState.pg === "all" || pgOf.get(lk(r)) === sucState.pg;
-
-    const weeks = [...new Set(base.filter(inPg).map((r) => r.week))].sort((a, b) => weekKey(b) - weekKey(a));
+    const base = sucState.rows.filter((r) => sucState.pg === "all" || r.pg === sucState.pg);
+    const weeks = [...new Set(base.map((r) => r.week))].sort((a, b) => weekKey(b) - weekKey(a));
     if (sucState.week !== "all" && !weeks.includes(sucState.week)) sucState.week = weeks[0] || null;
     selW.innerHTML = '<option value="all">Semua Week</option>' +
       weeks.map((w) => `<option value="${esc(w)}">Week ${esc(w)}</option>`).join("");
     selW.value = sucState.week ?? "all";
 
-    // daftar lokasi = yang diamati pada week terpilih; angka per umur = semua pengamatan lokasi itu (sama seperti Excel)
-    const listed = new Set(base.filter((r) => (sucState.week === "all" || r.week === sucState.week) && inPg(r)).map(lk));
-    const rows = base.filter((r) => listed.has(lk(r))).sort((a, b) => weekKey(a.week) - weekKey(b.week));
+    // lokasi yang diamati pada week terpilih; nilai per umur = riwayat lokasi itu sampai week terpilih (seperti Excel)
+    const selKey = sucState.week === "all" ? Infinity : weekKey(sucState.week);
+    const listed = new Set(base.filter((r) => sucState.week === "all" || r.week === sucState.week).map((r) => r.pg + "|" + r.lokasi));
+    const rows = base.filter((r) => listed.has(r.pg + "|" + r.lokasi) && weekKey(r.week) <= selKey)
+      .sort((a, b) => weekKey(a.week) - weekKey(b.week));
 
     const maxUmur = Math.max(9, ...rows.map((r) => r.umur));
     const umurs = Array.from({ length: maxUmur }, (_, i) => i + 1);
 
     const locs = new Map();
     rows.forEach((r) => {
-      const key = lk(r);
-      if (!locs.has(key)) locs.set(key, { pg: pgOf.get(key) || r.pg, lokasi: String(r.lokasi).trim(), u: {} });
+      const key = r.pg + "|" + r.lokasi;
+      if (!locs.has(key)) locs.set(key, { pg: r.pg, lokasi: r.lokasi, u: {} });
       const item = locs.get(key);
       item.status = r.status;                                   // status terbaru
       const cell = (item.u[r.umur] ||= { k: [], j: [], c: [] });
@@ -670,6 +664,19 @@
       .rc-ph-filter{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800;color:#52645a}
       .rc-ph-filter select{border:1px solid #ccd9d1;border-radius:99px;padding:8px 12px;background:#fff;color:#183026;font-size:13px;min-width:120px}
       .rc-ph-note{font-size:11px;color:#718078;margin:0 0 8px}
+      .rc-lk-filters{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+      .rc-lk-filters select{max-width:230px}
+      .rc-row-eq{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+      @media (max-width:1100px){.rc-row-eq{grid-template-columns:minmax(0,1fr)}}
+      .rc-par-wrap{overflow:auto;max-height:440px;border-radius:10px}
+      .rc-par-table{border-collapse:separate;border-spacing:0;width:100%;font-size:11.5px;text-align:center;white-space:nowrap}
+      .rc-par-table th,.rc-par-table td{padding:0 6px;height:24px;border-bottom:1px solid #edf1ee;box-sizing:border-box}
+      .rc-par-table thead th{position:sticky;top:0;z-index:3;background:#00b0f0;color:#fff;font-weight:800}
+      .rc-par-table td.rc-p-name{text-align:left;font-weight:700;background:#fff;position:sticky;left:34px;z-index:2;padding:0 10px;color:#183026}
+      .rc-par-table th.rc-p-grp{position:sticky;left:0;z-index:2;width:34px;min-width:34px;padding:0;color:#fff;font-weight:800;letter-spacing:.06em}
+      .rc-par-table th.rc-p-grp span{writing-mode:vertical-rl;transform:rotate(180deg);display:block;margin:auto}
+      .rc-par-table td.rc-p-zero{color:#b3bdb7}
+      .rc-par-table tr.rc-p-bold td{font-weight:800}
     `;
     document.head.appendChild(st);
   }
@@ -741,8 +748,26 @@
           <div class="chart-card"><h3>Persentase Mayor Defect - <span id="dashRcPhName"></span></h3>
             <div class="rc-defect-wrap"><table class="rc-defect-table">${defectHead}<tbody id="dashRcPhBody"></tbody></table></div></div>
         </div>
+      </div>
+      <div id="dashRcLkBox">
+        <div class="rc-ph-head" style="margin-top:22px"><h3 id="dashRcDfTitle">Progress Defect Plantation &amp; Production (Incoming) - PG1</h3>
+          <label class="rc-ph-filter">📍 PG <select id="dashRcLkPg">${pgOpts}</select></label></div>
+        <p class="rc-ph-note">Komposisi buah incoming (Good dan defect mayor) per minggu, dengan garis Rec. A dari Data Produksi.</p>
+        <div id="dashRcLkMsg" class="empty-box hidden">Memuat...</div>
+        <div id="dashRcLkBody">
+          <div class="rc-row-eq">
+            <div class="chart-card"><div class="chart-box" style="height:440px"><canvas id="dashRcDfPgChart"></canvas></div></div>
+            <div class="chart-card"><div id="dashRcDfPgTable" class="rc-par-wrap"></div></div>
+          </div>
+          <div class="rc-ph-head" style="margin-top:22px"><h3 id="dashRcLkTitle">Progress Defect Plantation &amp; Production (Incoming) per Lokasi</h3>
+            <label class="rc-ph-filter">📌 Lokasi <select id="dashRcLkSel"><option value="">Semua Lokasi</option></select></label></div>
+          <div class="rc-row-eq">
+            <div class="chart-card"><div class="chart-box" style="height:440px"><canvas id="dashRcLkChart"></canvas></div></div>
+            <div class="chart-card"><div id="dashRcLkTable" class="rc-par-wrap"></div></div>
+          </div>
+        </div>
       </div>`;
-    rcIds = ["dashRcPgChart", "dashRcPhChart"];
+    rcIds = ["dashRcPgChart", "dashRcPhChart", "dashRcDfPgChart", "dashRcLkChart"];
     const redraw = (id, labels, rows) => {
       if (charts[id]) { try { charts[id].destroy(); } catch (e) { /* abaikan */ } delete charts[id]; }
       drawChart(id, rcConfig(labels, rows));
@@ -776,6 +801,122 @@
     pgSel.addEventListener("change", drawPg);
     phSel.addEventListener("change", drawPh);
     drawPg();
+    initRcLokasi(sb);
+  }
+
+  /* ---------- PROGRESS DEFECT PLANTATION & PRODUCTION (INCOMING) (mengikuti sheet "Rekap" di Excel): baris 1 = PG, baris 2 = per Lokasi ----------
+     Data dari fungsi get_recovery_lokasi (11-recovery-lokasi.sql). Persen dihitung di sini; "Semua Lokasi" = jumlah semua lokasi PG itu. */
+  const RC_LK_DEFECTS = [   // [label, kolom di hasil fungsi, warna]  (urutan sama dengan Rekap)
+    ["OB", "ob", "#c0392b"], ["CS", "cs", "#e67e22"], ["WS", "ws", "#f1c40f"], ["FRC", "frc", "#8e44ad"], ["SPC", "spc", "#2980b9"],
+    ["SB", "sb", "#16a085"], ["AD", "ad", "#d35400"], ["O. LTX", "oltx", "#7f8c8d"], ["WM/SM", "wmsm", "#e84393"],
+    ["NB", "nb", "#6c5ce7"], ["SR", "sr", "#00cec9"], ["KC", "kc", "#a0522d"], ["NI", "ni", "#636e72"], ["FPS", "fps", "#fd79a8"], ["SCRT", "scrt", "#b2bec3"],
+    ["UC", "uc", "#0984e3"], ["OC", "oc", "#2d3436"], ["SF", "sf", "#fab1a0"], ["MS", "ms", "#55efc4"], ["OTH", "oth", "#dfe6f3"]
+  ];
+  const rcLk = { pg: "PG1", lokasi: "", data: null, seq: 0 };
+  const rcLkMsg = (t) => { const m = $("dashRcLkMsg"); m.innerHTML = t; m.classList.remove("hidden"); $("dashRcLkBody").classList.add("hidden"); };
+
+  /* satu baris per week: persen Good, tiap defect, OTH, dan Rec. */
+  function rcLkSeries(lokasi) {
+    const d = rcLk.data, ok = (r) => !lokasi || r.lokasi === lokasi;
+    return d.weeks.map((w) => {
+      const I = d.incoming.filter((r) => r.tahun === w.tahun && r.week === w.week && ok(r));
+      const P = d.produksi.filter((r) => r.tahun === w.tahun && r.week === w.week && ok(r));
+      const sum = (rows, k) => rows.reduce((a, r) => a + (+r[k] || 0), 0);
+      const tot = sum(I, "total"), ton = sum(P, "ton");
+      const out = { week: w, n: tot, v: {} };
+      const pct = (k) => (tot > 0 ? (sum(I, k) / tot) * 100 : null);
+      out.good = pct("good");
+      out.bad = out.good == null ? null : 100 - out.good;
+      let listed = 0;
+      RC_LK_DEFECTS.forEach(([, k]) => { if (k === "oth") return; out.v[k] = pct(k); listed += out.v[k] || 0; });
+      out.v.oth = out.bad == null ? null : Math.max(0, out.bad - listed);          // OTH = Bad - jumlah defect yang terdaftar (seperti Rekap)
+      out.recTotal = ton > 0 ? sum(P, "n_total") / ton : null;
+      out.recExp = ton > 0 ? sum(P, "n_exp") / ton : null;
+      out.recA = ton > 0 ? sum(P, "n_a") / ton : null;
+      return out;
+    });
+  }
+
+  function rcLkDraw() {
+    const d = rcLk.data;
+    if (!d || !d.weeks.length) { rcLkMsg("Belum ada data Incoming untuk " + esc(rcLk.pg) + "."); return; }
+    $("dashRcLkMsg").classList.add("hidden"); $("dashRcLkBody").classList.remove("hidden");
+    const T = "Progress Defect Plantation & Production (Incoming)";
+    $("dashRcDfTitle").textContent = `${T} - ${rcLk.pg}`;
+    $("dashRcLkTitle").textContent = `${T} per Lokasi - ${rcLk.pg} · ${rcLk.lokasi || "Semua Lokasi"}`;
+    rcLkRender("dashRcDfPg", "");                // baris 1: seluruh PG
+    rcLkRender("dashRcLk", rcLk.lokasi);         // baris 2: per lokasi (filter Lokasi)
+  }
+
+  function rcLkRender(pre, lokasi) {
+    const ser = rcLkSeries(lokasi), labels = ser.map((s) => rcWeekLabel(s.week));
+
+    const bar = (label, data, color) => ({ type: "bar", label, data, backgroundColor: color, stack: "bars", order: 2, borderWidth: 0 });
+    const line = (label, data, color) => ({ type: "line", label, data, borderColor: color, backgroundColor: color, borderWidth: 3, pointRadius: 2, tension: 0.3, spanGaps: false, stack: "garis-" + label, order: 1 });
+    const datasets = [
+      bar("Good (Inc.)", ser.map((s) => s.good), "#00b050"),
+      ...RC_LK_DEFECTS.map(([l, k, c]) => bar(l, ser.map((s) => s.v[k]), c)),
+      line("Rec. A (Exp + C3A + A Dom)", ser.map((s) => s.recA), "#e60000"),
+      line("Rec. A (Exp + C3A)", ser.map((s) => s.recExp), "#1f4e79")
+    ];
+    drawChart(pre + "Chart", {
+      type: "bar",
+      data: { labels: labels.map((l, i) => [l, "n=" + ser[i].n.toLocaleString("id-ID")]), datasets },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: { position: "bottom", labels: { boxWidth: 10, font: { size: 10 } } },
+          tooltip: {
+            itemSort: (a, b) => b.dataset.order - a.dataset.order || a.datasetIndex - b.datasetIndex,
+            filter: (c) => c.raw != null && (c.dataset.type === "line" || c.raw >= 0.05),
+            callbacks: { title: (it) => "Week " + String(it[0].label).split(",")[0], label: (c) => `${c.dataset.label}: ${rcPct(c.raw)}` }
+          }
+        },
+        scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, min: 0, max: 100, ticks: { callback: (v) => v + "%" } } }
+      }
+    });
+
+    // tabel Parameters x week (seperti sheet Rekap, tanpa 10Mg)
+    const cell = (v) => (v == null ? '<td class="rc-p-zero">–</td>' : `<td class="${v < 0.05 ? "rc-p-zero" : ""}">${rcPct(v)}</td>`);
+    const grp = (txt, color, n) => `<th class="rc-p-grp" rowspan="${n}" style="background:${color}"><span>${txt}</span></th>`;
+    const row = (first, label, vals, bold) => `<tr class="${bold ? "rc-p-bold" : ""}">${first}<td class="rc-p-name">${esc(label)}</td>${vals.map(cell).join("")}</tr>`;
+    const rows = [
+      row(grp("ACT", "#ffc000", 3), "Rec. Total", ser.map((s) => s.recTotal)),
+      row("", "Rec. A (Exp + C3A)", ser.map((s) => s.recExp)),
+      row("", "Rec. A (Exp + C3A + A Dom)", ser.map((s) => s.recA)),
+      row(grp("POT", "#00b050", 2), "Good (Inc.)", ser.map((s) => s.good)),
+      row("", "Bad (Inc.)", ser.map((s) => s.bad)),
+      ...RC_LK_DEFECTS.map(([l, k], i) => row(i === 0 ? grp("MAYOR DEFECT", "#e60000", RC_LK_DEFECTS.length) : "", l, ser.map((s) => s.v[k])))
+    ].join("");
+    $(pre + "Table").innerHTML = `<table class="rc-par-table"><thead><tr><th colspan="2">Parameters</th>${labels.map((l) => `<th>${l}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>`;
+  }
+
+  async function rcLkLoad(sb) {
+    const my = ++rcLk.seq, pg = rcLk.pg;
+    rcLkMsg("Memuat...");
+    const { data, error } = await sb.rpc("get_recovery_lokasi", { p_pg: pg, jumlah_week: RC_WEEKS });
+    if (my !== rcLk.seq) return;
+    if (error) {
+      console.error(error);
+      rcLkMsg(/function|schema cache/i.test(error.message || "")
+        ? "Fungsi <b>get_recovery_lokasi</b> belum ada di Supabase. Jalankan <b>11-recovery-lokasi.sql</b> di SQL Editor dulu."
+        : "Data tidak bisa dimuat: " + esc(error.message));
+      return;
+    }
+    rcLk.data = data;
+    const list = [...new Set((data.incoming || []).map((r) => r.lokasi))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    if (rcLk.lokasi && !list.includes(rcLk.lokasi)) rcLk.lokasi = "";
+    $("dashRcLkSel").innerHTML = `<option value="">Semua Lokasi (${list.length})</option>` + list.map((l) => `<option value="${esc(l)}">${esc(l)}</option>`).join("");
+    $("dashRcLkSel").value = rcLk.lokasi;
+    rcLkDraw();
+  }
+
+  function initRcLokasi(sb) {
+    if (!$("dashRcLkBox")) return;
+    $("dashRcLkPg").addEventListener("change", (e) => { rcLk.pg = e.target.value; rcLk.lokasi = ""; rcLkLoad(sb); });
+    $("dashRcLkSel").addEventListener("change", (e) => { rcLk.lokasi = e.target.value; rcLkDraw(); });
+    rcLkLoad(sb);
   }
 
   /* ---------- CALIBRATION HAND ATAS ----------
