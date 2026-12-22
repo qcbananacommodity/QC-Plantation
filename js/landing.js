@@ -20,6 +20,30 @@ const VIEWER_EMAIL = "pengunjung@qcbanana.id";
     $(openBtnId).addEventListener("click", () => openModal(id));
     $(id).querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => closeModal(id)));
   }
+  // ---- Tombol mata: lihat / sembunyikan password supaya tidak salah ketik ----
+  document.querySelectorAll("input[type=password]").forEach((input) => {
+    const wrap = document.createElement("span");
+    wrap.className = "pw-wrap";
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    const eye = document.createElement("button");
+    eye.type = "button";
+    eye.className = "pw-eye";
+    const set = (show) => {
+      input.type = show ? "text" : "password";
+      eye.textContent = show ? "🙈" : "👁️";
+      eye.title = eye.ariaLabel = show ? "Sembunyikan password" : "Lihat password";
+      eye.setAttribute("aria-pressed", String(show));
+    };
+    eye.addEventListener("click", () => { set(input.type === "password"); input.focus(); });
+    wrap.appendChild(eye);
+    set(false);
+  });
+  // modal ditutup -> password kembali tersembunyi
+  document.querySelectorAll(".modal [data-close]").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll(".pw-eye[aria-pressed=true]").forEach((e) => e.click());
+  }));
+
   wireModal("viewerModal", "viewerBtn");
   wireModal("staffModal", "staffBtn");
 

@@ -666,6 +666,7 @@
       .rc-ph-note{font-size:11px;color:#718078;margin:0 0 8px}
       .rc-lk-filters{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
       .rc-lk-filters select{max-width:230px}
+      .rc-ph-filter input{border:1px solid #ccd9d1;border-radius:99px;padding:8px 14px;background:#fff;color:#183026;font-size:13px;min-width:270px}
       .rc-row-eq{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
       @media (max-width:1100px){.rc-row-eq{grid-template-columns:minmax(0,1fr)}}
       .rc-par-wrap{overflow:auto;max-height:440px;border-radius:10px}
@@ -760,7 +761,7 @@
             <div class="chart-card"><div id="dashRcDfPgTable" class="rc-par-wrap"></div></div>
           </div>
           <div class="rc-ph-head" style="margin-top:22px"><h3 id="dashRcLkTitle">Progress Defect Plantation &amp; Production (Incoming) per Lokasi</h3>
-            <label class="rc-ph-filter">📌 Lokasi <select id="dashRcLkSel"><option value="">Semua Lokasi</option></select></label></div>
+            <label class="rc-ph-filter">📌 Lokasi <input id="dashRcLkSel" type="search" list="dashRcLkList" placeholder="Ketik lokasi, mis. 017G" autocomplete="off"><datalist id="dashRcLkList"></datalist></label></div>
           <div class="rc-row-eq">
             <div class="chart-card"><div class="chart-box" style="height:440px"><canvas id="dashRcLkChart"></canvas></div></div>
             <div class="chart-card"><div id="dashRcLkTable" class="rc-par-wrap"></div></div>
@@ -907,15 +908,30 @@
     rcLk.data = data;
     const list = [...new Set((data.incoming || []).map((r) => r.lokasi))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
     if (rcLk.lokasi && !list.includes(rcLk.lokasi)) rcLk.lokasi = "";
-    $("dashRcLkSel").innerHTML = `<option value="">Semua Lokasi (${list.length})</option>` + list.map((l) => `<option value="${esc(l)}">${esc(l)}</option>`).join("");
+    rcLk.list = list;
+    $("dashRcLkList").innerHTML = list.map((l) => `<option value="${esc(l)}"></option>`).join("");
     $("dashRcLkSel").value = rcLk.lokasi;
+    $("dashRcLkSel").placeholder = `Semua lokasi (${list.length}) - Ketik Lokasi`;
     rcLkDraw();
   }
 
   function initRcLokasi(sb) {
     if (!$("dashRcLkBox")) return;
-    $("dashRcLkPg").addEventListener("change", (e) => { rcLk.pg = e.target.value; rcLk.lokasi = ""; rcLkLoad(sb); });
-    $("dashRcLkSel").addEventListener("change", (e) => { rcLk.lokasi = e.target.value; rcLkDraw(); });
+    $("dashRcLkPg").addEventListener("change", (e) => { rcLk.pg = e.target.value; rcLk.lokasi = ""; $("dashRcLkSel").value = ""; rcLkLoad(sb); });
+    /* Kotak ketik + daftar saran (seperti filter tabel): kosong = semua lokasi; terpakai bila teks cocok persis dengan satu lokasi */
+    const lkBox = $("dashRcLkSel");
+    const lkApply = (final) => {
+      const v = lkBox.value.trim();
+      const hit = v ? (rcLk.list || []).find((l) => l.toLowerCase() === v.toLowerCase()) : "";
+      if (hit === undefined) {
+        if (final) { lkBox.value = rcLk.lokasi; }          // teks tidak cocok: kembali ke pilihan terakhir
+        return;
+      }
+      if (final) lkBox.value = hit;
+      if (hit !== rcLk.lokasi) { rcLk.lokasi = hit; rcLkDraw(); }
+    };
+    lkBox.addEventListener("input", () => lkApply(false));
+    lkBox.addEventListener("change", () => lkApply(true));
     rcLkLoad(sb);
   }
 

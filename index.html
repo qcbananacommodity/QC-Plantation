@@ -44,6 +44,11 @@
 
     .ld-foot { padding: 18px clamp(18px, 5vw, 64px); font-size: 12px; opacity: .6; }
     .modal-dialog { color: var(--text); }
+    /* tombol mata untuk melihat password */
+    .pw-wrap { position: relative; display: block; }
+    .pw-wrap input { width: 100%; padding-right: 48px; box-sizing: border-box; }
+    .pw-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; cursor: pointer; font-size: 18px; line-height: 1; padding: 8px 10px; border-radius: 8px; opacity: .75; }
+    .pw-eye:hover, .pw-eye:focus-visible { opacity: 1; background: rgba(0,0,0,.06); }
     @media (max-width: 520px) { .ld-btn { width: 100%; text-align: center; } }
   </style>
 </head>

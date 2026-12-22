@@ -1,18 +1,13 @@
 (() => {
   "use strict";
 
-  /* ---------- KONFIGURASI ---------- */
   const AGRONOMI_TABLE = "agronomi_data";
-  const DOC_BUCKET = "agronomi-docs";   // nama bucket Storage
-  const DOC_FOLDER = "agronomi";        // folder di dalam bucket
+  const DOC_BUCKET = "agronomi-docs";   
+  const DOC_FOLDER = "agronomi";        
   const INSERT_CHUNK = 400;
-  const SHEET_NAME = "data rekap agronomi";   // nama sheet (huruf kecil)
-  const HEADER_MARKER = "statusdanumur";      // kolom penanda baris header
+  const SHEET_NAME = "data rekap agronomi";   
+  const HEADER_MARKER = "statusdanumur";      
 
-  /* Kolom: key = nama kolom di Supabase, aliases = nama header Excel
-     (dinormalisasi: huruf kecil, tanpa spasi/simbol). Tanda * = diawali.
-     type: text | pg | int | num | pct | date
-       pct = pecahan Excel (1 = 100%) disimpan sebagai 0-100; angka TIDAK dibatasi 0..1 (mis. 101,4%) */
   const C = (key, label, type, ...aliases) => ({ key, label, type, aliases });
   const SIZE_GROUPS = [["2psfc", "2PSFC"], ["4psfc", "4PSFC"], ["4pssc", "4PSSC"], ["3pssc", "3PSSC"]];
 
@@ -71,7 +66,6 @@
   let sb = null;
   let staffMode = false;
 
-  /* ---------- UTIL ---------- */
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -92,7 +86,6 @@
     return Number.isFinite(n) ? n : null;
   }
 
-  /* Persen: angka Excel = pecahan (1 = 100%, 1.014 = 101,4%) -> x100; teks "92,3%" -> 92.3 */
   function toPct(v) {
     const n = toNumber(v);
     if (n === null) return null;
@@ -100,7 +93,6 @@
     return round2(n);
   }
 
-  /* Tanggal -> teks dd/mm/yyyy. Mengenali: serial Excel, Date, "2026-11-13", "13/11/2026", "11/13/2026" */
   function toDateText(v) {
     if (v === null || v === undefined || v === "") return null;
     if (typeof v === "number") {
@@ -143,7 +135,6 @@
   const yearOf = (tanggal) => { const m = String(tanggal || "").match(/(\d{4})/); return m ? +m[1] : null; };
   const rowKey = (r) => [r.tanggal, r.lokasi, r.status_umur].join("|");
 
-  /* ---------- LOAD DATA ---------- */
   async function loadAgronomi() {
     const all = [];
     const step = 1000;
@@ -166,9 +157,6 @@
 
   const trim = (v) => String(v ?? "").trim();
 
-  /* Filter tabel yang saling terhubung: Status & Umur -> Wilayah -> Lokasi -> Week.
-     Pilihannya hanya berisi data yang cocok dengan Tahun + PG (filter atas) dan filter sebelumnya.
-     Filter ini hanya memengaruhi tabel "Data Agronomi". */
   const TABLE_FILTERS = [
     { id: "pgFilter", key: "pg", all: "Semua PG", field: (r) => r.pg },
     { id: "statusUmurFilter", key: "statusUmur", all: "Semua Status & Umur", field: (r) => r.status_umur },
@@ -178,7 +166,6 @@
       sort: (a, b) => weekKey(a) - weekKey(b) }
   ];
 
-  /* cocokkan satu baris dengan satu filter; filter "text" (Lokasi) = mengandung teks yang diketik */
   const matchFilter = (f, r) => {
     const want = agronomiState[f.key];
     if (want === "all") return true;
@@ -221,7 +208,6 @@
     else { agronomiState.year = "all"; sel.value = "all"; }
   }
 
-  /* ---------- TABEL ---------- */
   const fmtPct = (v) => v == null ? "-" : (Math.round(v * 10) / 10).toString().replace(".", ",") + "%";
   const fmtNum = (v) => v == null ? "-" : Number(v).toLocaleString("id-ID", { maximumFractionDigits: 2 });
 
@@ -284,7 +270,6 @@
 
   function refreshView() { updateTableFilters(); renderTable(); renderSuckerLoc(); renderQuartalCharts(); }
 
-  /* ---------- UPLOAD EXCEL ---------- */
   function sheetRows(wb, name) {
     return XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: null, raw: true });
   }
@@ -331,7 +316,6 @@
       AGRONOMI_COLUMNS.forEach((c) => { rec[c.key] = idx[c.key] === undefined ? null : convert(c, row[idx[c.key]]); });
       if (!rec.lokasi && !rec.tanggal && !rec.status_umur) continue;
 
-      // "Status dan Umur" di Excel adalah kolom rumus bantu; kalau kosong, susun dari Umur + Status (mis. 6PSFC)
       if (!rec.status_umur && rec.umur != null && rec.status) rec.status_umur = rec.umur + String(rec.status).trim().toUpperCase();
 
       const why = [];
@@ -343,7 +327,7 @@
 
       if (rec.tahun == null) rec.tahun = yearOf(rec.tanggal);
 
-      const raw = {};                                  // data mentah; header kembar diberi nomor
+      const raw = {};                                 
       rawHeaders.forEach((h, i) => {
         if (!h) return;
         let k = h, n = 2;
@@ -379,7 +363,6 @@
       }
       if (!records.length) { alert("Tidak ada baris data yang bisa dibaca."); return; }
 
-      // buang baris kembar di dalam file (tanggal + lokasi + status/umur)
       const seen = new Map();
       records.forEach((r) => seen.set(rowKey(r), r));
       records = [...seen.values()];
@@ -423,7 +406,6 @@
     }
   }
 
-  /* ---------- INPUT MANUAL ---------- */
   function buildManualForm() {
     const box = $("agronomiManualFields");
     box.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:0 12px;max-height:55vh;overflow:auto;padding-right:6px";
@@ -478,7 +460,6 @@
     refreshView();
   }
 
-  /* ---------- STAFF / LOGIN (dikelola app.js) ---------- */
   let ready = false;
   document.addEventListener("auth-changed", (e) => {
     staffMode = !!e.detail?.isStaff;
@@ -486,8 +467,6 @@
     renderTable();
   });
 
-  /* ---------- GRAFIK QUARTAL (Down Grade / Under Standard / Standard / Satisfactory per umur analisis) ---------- */
-  // Kelompok umur analisis: status + umur tanaman yang dipakai, dan kolom ukuran di Supabase
   const QUARTAL_AGES = [
     { key: "2PSFC", label: "2PSFC", status: "PSFC", umur: 2, col: "c2psfc",
       range: ["≤ 13 cm", "13–18,9 cm", "19–20,9 cm", "≥ 21 cm"] },
@@ -505,8 +484,7 @@
     { key: "satisfactory", title: "Satisfactory" }
   ];
   const QUARTALS = ["Q1", "Q2", "Q3", "Q4"];
-  // Bulan terakhir tiap quartal: Q1 Jan-Mar, Q2 Apr-Jun, Q3 Jul-Sep, Q4 Okt-Des
-  // (web lama memakai { Q1: 3, Q2: 5, Q3: 9, Q4: 12 }, yaitu Q2 = Apr-Mei dan Q3 = Jun-Sep)
+  
   const QUARTAL_LAST_MONTH = { Q1: 3, Q2: 6, Q3: 9, Q4: 12 };
   const MONTH_NUM = { jan: 1, feb: 2, mar: 3, apr: 4, mei: 5, may: 5, jun: 6, jul: 7, agu: 8, aug: 8, sep: 9, okt: 10, oct: 10, nov: 11, des: 12, dec: 12 };
   const QUARTAL_COLORS = ["rgba(23,107,135,0.65)", "rgba(237,113,53,0.65)", "rgba(23,107,44,0.65)", "rgba(21,155,211,0.65)"];
@@ -549,7 +527,6 @@
     Object.keys(quartalCharts).forEach((k) => delete quartalCharts[k]);
     grid.innerHTML = "";
 
-    // tahun: sesuai filter; kalau "Semua Tahun" dipakai tahun terbaru di data (supaya tidak tercampur)
     const years = [...new Set(agronomiState.rows.map((r) => r.tahun).filter(Boolean))].sort((a, b) => b - a);
     const year = agronomiState.year === "all" ? years[0] : +agronomiState.year;
     const info = $("agronomiChartInfo");
@@ -607,51 +584,44 @@
     }
   }
 
-  /* ---------- REKAP SUCKER PER LOKASI PER UMUR (pilih Week) ---------- */
-  // Warna sel kebersihan (%): merah < 60, kuning 60-90, hijau > 90 — ubah angkanya di bawah kalau standar berbeda
   const SUC_RED_BELOW = 60, SUC_YELLOW_MAX = 90;   // merah < 60, kuning 60-90, hijau > 90
   const weekKey = (w) => { const m = String(w || "").match(/^(\d+)\D+(\d{2})$/); return m ? +m[2] * 100 + +m[1] : 0; };
   const sucState = { week: null };
 
   function sucColor(v) {
     if (v == null) return "";
-    v = Math.round(v * 100) / 100;                                   // 59,996 dianggap 60
-    if (v < SUC_RED_BELOW) return "background:#e53935;color:#fff";        // 0 - 59,99  : merah
-    if (v <= SUC_YELLOW_MAX) return "background:#ffe14d;color:#3d3300";   // 60 - 90    : kuning
-    return "background:#2e9e5b;color:#fff";                               // di atas 90 : hijau
+    v = Math.round(v * 100) / 100;                                   
+    if (v < SUC_RED_BELOW) return "background:#e53935;color:#fff";        
+    if (v <= SUC_YELLOW_MAX) return "background:#ffe14d;color:#3d3300";   
+    return "background:#2e9e5b;color:#fff";                               
   }
 
   function renderSuckerLoc() {
     const head = $("sucHead"), body = $("sucBody"), sel = $("sucWeek");
-    if (!head || !body || !sel) return;                       // blok HTML belum ditempel
+    if (!head || !body || !sel) return;                       
 
-    // Seperti rumus Excel (AVERAGEIFS per Block + Umur): riwayat dikumpulkan per LOKASI, tidak dipecah per PG.
-    // Filter Tahun berlaku untuk semua baris; filter PG hanya menentukan lokasi mana yang tampil.
     const { year: fYear, pg: fPg } = agronomiState;
     const lk = (r) => trim(r.lokasi).toUpperCase();
     const base = agronomiState.rows.filter((r) => r.umur != null && r.lokasi &&
       (fYear === "all" || String(r.tahun) === String(fYear)));
-    // PG tiap lokasi = PG pada baris PERTAMA lokasi itu (seperti XLOOKUP di Excel), supaya PG yang tidak konsisten antar-week tidak memecah riwayat
+    
     const pgOf = new Map();
     [...base].sort((a, b) => weekKey(a.week) - weekKey(b.week)).forEach((r) => { if (r.pg && !pgOf.has(lk(r))) pgOf.set(lk(r), r.pg); });
-    // daftar week (terbaru di atas)
+    
     const weeks = [...new Set(base.map((r) => r.week).filter(Boolean))].sort((a, b) => weekKey(b) - weekKey(a));
     if (sucState.week !== "all" && !weeks.includes(sucState.week)) sucState.week = weeks[0] || null;
     sel.innerHTML = '<option value="all">Semua Week (rata-rata)</option>' +
       weeks.map((w) => `<option value="${esc(w)}">Week ${esc(w)}</option>`).join("");
     sel.value = sucState.week ?? "all";
 
-    // Daftar lokasi = yang diamati pada week terpilih; nilai per umur = riwayat lokasi itu sampai week terpilih (seperti Excel)
     const selKey = sucState.week === "all" ? Infinity : weekKey(sucState.week);
     const listed = new Set(base
       .filter((r) => (sucState.week === "all" || r.week === sucState.week) && (fPg === "all" || pgOf.get(lk(r)) === fPg))
       .map(lk));
-    const rows = base.filter((r) => listed.has(lk(r)));   // sama seperti Excel: semua week ikut dirata-rata (tanpa batas week)
+    const rows = base.filter((r) => listed.has(lk(r)));   
     const maxUmur = Math.max(9, ...rows.map((r) => r.umur));
     const umurs = Array.from({ length: maxUmur }, (_, i) => i + 1);
 
-    // kumpulkan: kunci "PG|lokasi" -> umur -> {k:[kebersihan], j:[jumlah sucker]}
-    const locs = new Map();
     const put = (map, key, r, meta) => {
       if (!map.has(key)) map.set(key, { ...meta, u: {} });
       const cell = (map.get(key).u[r.umur] ||= { k: [], j: [], c: [] });
@@ -697,7 +667,6 @@
     if (cnt) cnt.textContent = locs.size.toLocaleString("id-ID");
   }
 
-  /* ---------- INIT ---------- */
   document.addEventListener("DOMContentLoaded", async () => {
     sb = getClient();
     if (!sb) {
@@ -717,7 +686,6 @@
       refreshView();
     });
 
-    // Filter tabel (saling terhubung) -> hanya tabel Data Agronomi
     TABLE_FILTERS.forEach((f) => {
       const apply = (value) => {
         agronomiState[f.key] = value; agronomiState.page = 1; updateTableFilters(); renderTable();
@@ -762,7 +730,6 @@
     document.querySelectorAll("[data-close-manual]").forEach((el) => el.addEventListener("click", closeManual));
     $("agronomiManualForm").addEventListener("submit", saveManual);
 
-    // Dokumentasi: bucket + folder SAMA dengan Dokumentasi Sucker di dashboard
     createDocGallery({ gridId: "agronomiDocGrid", btnId: "agronomiDocUploadBtn", inputId: "agronomiDocInput",
       bucket: "agronomi-docs", folder: "agronomi", legacyFolders: ["sucker"], label: "Agronomi" });
 
