@@ -622,6 +622,8 @@
     const maxUmur = Math.max(9, ...rows.map((r) => r.umur));
     const umurs = Array.from({ length: maxUmur }, (_, i) => i + 1);
 
+    // kumpulkan: kunci lokasi -> umur -> {k:[kebersihan], j:[jumlah sucker], c:[calon anakan]}
+    const locs = new Map();
     const put = (map, key, r, meta) => {
       if (!map.has(key)) map.set(key, { ...meta, u: {} });
       const cell = (map.get(key).u[r.umur] ||= { k: [], j: [], c: [] });
